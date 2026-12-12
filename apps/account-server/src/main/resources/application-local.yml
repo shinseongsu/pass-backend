@@ -1,0 +1,8 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  datasource:
+    # vttestserver has no MySQL login settings: any user name and password are accepted locally (03 4.1).
+    password: ${PASS_DB_ACCOUNT_PASSWORD:local-account-pass}
+  data:
+    redis:
+      password: ${PASS_REDIS_ACCOUNT_PASSWORD:local-redis-account}

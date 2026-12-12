@@ -1,0 +1,9 @@
+{
+  "type": "about:blank",
+  "title": "Bad Gateway",
+  "status": 502,
+  "detail": "증권사에서 계좌 조회를 거절했습니다. 선택한 투자 환경과 서버의 계좌 설정을 확인해 주세요.",
+  "code": "BROKER_REJECTED",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "brokerCode": "APBK0000"
+}

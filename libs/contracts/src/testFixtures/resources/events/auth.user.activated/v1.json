@@ -1,0 +1,4 @@
+{"eventId": "01a25377-e9ef-72ae-9129-90fc37435a27", "eventType": "auth.user.activated", "schemaVersion": 1,
+ "aggregateId": "01a25377-ddfc-758f-8896-91fa74206bbd", "aggregateVersion": 1, "occurredAt": "2026-12-08T02:24:57.327457Z",
+ "producer": "auth-server", "environment": null, "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3c",
+ "payload": {"type": "ACTIVATED", "userId": "01a25377-ddfc-758f-8896-91fa74206bbd"}}

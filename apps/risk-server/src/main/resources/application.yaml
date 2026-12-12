@@ -1,0 +1,108 @@
+spring:
+  application:
+    name: risk-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/risk
+    username: risk_app
+    password: ${PASS_DB_RISK_PASSWORD:}
+    hikari:
+      # A check waits at most 1 s for another check's row lock, then fails (05 6-8, 10장).
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 1
+      # Plain JDBC times are UTC by the support-persistence default (connectionTimeZone, PersistenceDefaults).
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      # Read only on market:quote:* (infra/redis/users.acl.tmpl). A slow Redis = no quote = refuse (05 5장).
+      username: risk
+      password: ${PASS_REDIS_RISK_PASSWORD:}
+      timeout: 100ms
+server:
+  address: 127.0.0.1
+  port: 8088
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  # outbox 14일·processed_event 35일 지난 줄을 매일 04:40(서울) 1,000줄씩 지움 (01 4.4, 아키텍처 J-4, support-kafka EventTableCleanup).
+  kafka:
+    cleanup:
+      tables: [outbox, processed_event]
+  env:
+    allowed:
+      - PASS_DB_RISK_PASSWORD
+      - PASS_DB_RISK_MIGRATOR_PASSWORD
+      - PASS_REDIS_RISK_PASSWORD
+  risk:
+    # ── 임시값 (05 6-7 표의 값, 혼자 쓰던 실계좌 기준). 사용자 결정 전까지 설정에만 두고 화면에 "임시값". 기획 제안 P-09 검토 대기 ──
+    provisional: true
+    default-limits:
+      DOMESTIC:
+        max-order-amount-krw: "1000000"
+        max-order-qty: "1000"
+        max-daily-order-count: 50
+        max-daily-buy-amount-krw: "5000000"
+        max-price-deviation-pct: "5"
+        quote-max-age-seconds: 10
+        market-order-buffer-pct: "5"
+        abnormal-repeat-count: 5
+        abnormal-repeat-window-seconds: 60
+        # 11·12번 (9-d): 05 6-7 표 max_daily_loss·max_position_weight_pct, snapshot_max_age_minutes (임시값)
+        max-daily-loss-krw: "300000"
+        max-position-weight-pct: "30"
+        snapshot-max-age-minutes: 5
+      OVERSEAS:
+        max-order-amount-krw: "1000000"
+        max-order-qty: "1000"
+        max-daily-order-count: 50
+        max-daily-buy-amount-krw: "5000000"
+        max-price-deviation-pct: "5"
+        quote-max-age-seconds: 10
+        market-order-buffer-pct: "5"
+        abnormal-repeat-count: 5
+        abnormal-repeat-window-seconds: 60
+        # 11·12번 (9-d): 05 6-7 표 max_daily_loss·max_position_weight_pct, snapshot_max_age_minutes (임시값)
+        max-daily-loss-krw: "300000"
+        max-position-weight-pct: "30"
+        snapshot-max-age-minutes: 5
+      # 19-d 코인 (기획 C-7·C-8, 사용자 채택 2026-12-12). 하루는 한국 시간 0시. 수량 한도 대신 금액 한도(수량 한도는 사실상 없음).
+      # 가격 검사 5%는 불리한 쪽만(비싼 매수·싼 매도), 최소 주문 5,000원(업비트 원화 마켓). 나머지는 국내와 같은 임시값.
+      CRYPTO:
+        max-order-amount-krw: "1000000"
+        max-order-qty: "9999999999999999"
+        max-daily-order-count: 50
+        max-daily-buy-amount-krw: "5000000"
+        max-price-deviation-pct: "5"
+        price-deviation-one-sided: true
+        min-order-amount-krw: "5000"
+        quote-max-age-seconds: 10
+        market-order-buffer-pct: "5"
+        abnormal-repeat-count: 5
+        abnormal-repeat-window-seconds: 60
+        max-daily-loss-krw: "300000"
+        max-position-weight-pct: "30"
+        snapshot-max-age-minutes: 5
+    # Regular session only (05 14장 3번). application-local.yml turns this off for the fake broker. Never applies to CRYPTO.
+    require-regular-session: true
+  internal-api:
+    # /api/** only through the gateway (signed), /internal/** from the servers below.
+    protected-path-prefixes: [/internal/, /api/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+      - pattern: /internal/v1/risk/checks
+        callers: [trade-server]
+      - pattern: /internal/v1/admin/**
+        callers: [admin-server]
+    targets:
+      # 11·12번's risk-snapshot (03 6.3), at most once a minute per ordering account, inside the check's 0.8 s budget.
+      account-server:
+        base-url: http://127.0.0.1:8082
+        connect-timeout: 200ms
+        read-timeout: 300ms
+        get-retries: 0
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 200ms
+        read-timeout: 300ms
+        get-retries: 0

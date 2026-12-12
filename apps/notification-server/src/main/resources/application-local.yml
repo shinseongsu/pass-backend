@@ -1,0 +1,11 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  # Flyway with its own account (결정 C4): the server's `notification_app` reads and writes rows only.
+  flyway:
+    user: notification_migrator
+    password: ${PASS_DB_NOTIFICATION_MIGRATOR_PASSWORD:local-notification-migrator-pass}
+  datasource:
+    password: ${PASS_DB_NOTIFICATION_PASSWORD:local-notification-pass}
+pass:
+  notification:
+    grafana-webhook-token: ${PASS_GRAFANA_WEBHOOK_TOKEN:local-grafana-webhook-token-0123456789abcdef}

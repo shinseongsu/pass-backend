@@ -1,0 +1,5 @@
+{"eventId": "01a25411-bb00-7000-8000-000000000001", "eventType": "instrument.tick-rule.replaced", "schemaVersion": 1,
+ "aggregateId": "TICK_RULE:KRX:ETF", "aggregateVersion": 1, "occurredAt": "2026-12-08T05:12:58.002612Z",
+ "producer": "instrument-server", "environment": null, "traceId": "8a2d2e76ff4ab7f3051c9fef954fae0c",
+ "payload": {"exchange": "KRX", "instrumentType": "ETF", "effectiveFrom": "2023-01-25",
+  "bands": [{"from": "0", "to": null, "tick": "5"}]}}

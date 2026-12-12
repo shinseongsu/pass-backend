@@ -1,0 +1,14 @@
+{
+  "environment": "kr-demo",
+  "broker": "KIS",
+  "asOf": "2026-12-07T00:00:00Z",
+  "currency": "KRW",
+  "summary": { "valuation": "220", "purchaseAmount": "200", "profit": "20", "cash": "500", "totalAssets": "720" },
+  "holdings": [
+    {
+      "symbol": "900001", "name": "테스트 주식", "exchange": "KRX", "quantity": "2", "availableQuantity": "1",
+      "averagePrice": "100", "currentPrice": "110", "purchaseAmount": "200", "valuation": "220", "profit": "20",
+      "profitRate": "10", "priceChangeRate": "-1"
+    }
+  ]
+}

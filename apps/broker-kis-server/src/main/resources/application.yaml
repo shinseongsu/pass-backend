@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: broker-kis-server
+  kafka:
+    # Shared client defaults come from support-kafka `KafkaDefaults` (01 7.1, R-11); only differences here.
+    producer:
+      properties:
+        linger.ms: 5
+server:
+  address: 127.0.0.1
+  port: 8085
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # Only these names are read from backend/.env (01-공통-인프라.md 부록 C). KIS keys live in this server alone.
+    allowed:
+      - KIS_APP_KEY
+      - KIS_APP_SECRET
+      - KIS_ACCOUNT_NO
+      - KIS_ACCOUNT_PRODUCT_CODE
+      - KIS_ACCOUNT_ID
+      - PASS_BROKER_KIS_PAPER_BASE_URL
+      - PASS_BROKER_KIS_PAPER_WS_URL
+  broker:
+    kis:
+      # Points paper calls at broker-fake-server. Accepted only with the local or test profile.
+      paper-base-url: ${PASS_BROKER_KIS_PAPER_BASE_URL:}
+      # Internal ID of the KIS paper account. Not secret; application-local.yml fixes it for local runs.
+      account-id: ${KIS_ACCOUNT_ID:}
+      paper-request-interval: 1s
+      # Points the paper WebSocket at broker-fake-server. Accepted only with the local or test profile.
+      paper-ws-url: ${PASS_BROKER_KIS_PAPER_WS_URL:}
+      realtime:
+        # Registrations per WebSocket session: KIS official sample limit (not in the spec workbook, 확인 필요).
+        max-registrations: 40
+        # One overseas symbol is read per tick (us-demo has no paper WebSocket, 06 6-10-6).
+        poll-interval: 2s
+  internal-api:
+    # First matching rule wins; any other /internal path is refused (06-증권사-연결.md 6장).
+    allowed-callers:
+      - pattern: /internal/v1/broker/health
+        callers: ["*"]
+      # KIS is quotes and reference data only (09 15장). Its paper account balance is an operator feature:
+      # account-server until admin-server (stage 12). User orders go to broker-virtual, never here.
+      - pattern: /internal/v1/broker/accounts
+        callers: [account-server, admin-server]
+      - pattern: /internal/v1/broker/accounts/**
+        callers: [account-server, admin-server]
+      - pattern: /internal/v1/broker/quotes/**
+        callers: [market-server, instrument-server]
+      - pattern: /internal/v1/broker/subscriptions
+        callers: [market-server]

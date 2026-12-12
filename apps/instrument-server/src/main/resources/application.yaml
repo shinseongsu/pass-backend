@@ -1,0 +1,78 @@
+spring:
+  application:
+    name: instrument-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/instrument
+    username: instrument_app
+    password: ${PASS_DB_INSTRUMENT_PASSWORD:}
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      username: instrument
+      password: ${PASS_REDIS_INSTRUMENT_PASSWORD:}
+      timeout: 1s
+server:
+  address: 127.0.0.1
+  port: 8087
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  # outbox 14일·processed_event 35일 지난 줄을 매일 04:40(서울) 1,000줄씩 지움 (01 4.4, 아키텍처 J-4, support-kafka EventTableCleanup).
+  kafka:
+    cleanup:
+      tables: [outbox]
+  env:
+    allowed:
+      - PASS_DB_INSTRUMENT_PASSWORD
+      - PASS_DB_INSTRUMENT_MIGRATOR_PASSWORD
+      - PASS_REDIS_INSTRUMENT_PASSWORD
+      - PASS_ELASTIC_URL
+      - PASS_ELASTIC_INSTRUMENT_PASSWORD
+      - PASS_TEMPORAL_ADDRESS
+      - PASS_TEMPORAL_NAMESPACE
+  instrument:
+    # 마감 동시호가 (결정 A8): KRX 정규장 마지막 10분(15:20~15:30)은 주문을 받되 15:30에 한 번에 체결된다. A time inside
+    # REGULAR, not a new session (risk·broker-virtual open only on REGULAR). US has none here (null).
+    closing-auction:
+      DOMESTIC: 10m
+    # Pre-market preparation worker (03 9.1). Temporal runs with `pnpm infra:up` (workflow profile).
+    temporal:
+      enabled: true
+      address: ${PASS_TEMPORAL_ADDRESS:127.0.0.1:7233}
+      namespace: ${PASS_TEMPORAL_NAMESPACE:pass}
+      task-queue: instrument-premarket
+      schedules: true
+    # 19-d: Upbit KRW pairs (names, 유의·주의, 거래지원 종료) through broker-upbit-server, every 10 minutes (기획 7장).
+    crypto-sync:
+      enabled: true
+      interval: 10m
+    search:
+      url: ${PASS_ELASTIC_URL:http://127.0.0.1:9200}
+      username: instrument_app
+      password: ${PASS_ELASTIC_INSTRUMENT_PASSWORD:}
+  internal-api:
+    protected-path-prefixes: [/internal/, /api/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+      # One instrument (exchange/symbol): also notification-server, for the name in user messages (결정 A4). First match wins,
+      # so notification gets this path only — not order rules or ticks.
+      - pattern: /internal/v1/instruments/*/*
+        callers: [market-server, risk-server, strategy-server, account-server, trade-server, broker-virtual-server, notification-server]
+      - pattern: /internal/v1/instruments/**
+        callers: [market-server, risk-server, strategy-server, account-server, trade-server, broker-virtual-server]
+      - pattern: /internal/v1/calendar/**
+        callers: [market-server, risk-server, strategy-server, account-server, trade-server, broker-virtual-server]
+      - pattern: /internal/v1/fx/**
+        callers: [risk-server, trade-server, account-server, strategy-server]
+      # Hand entry: the admin server (stage 12). Until then, the local commands of this server.
+      - pattern: /internal/v1/admin/**
+        callers: [admin-server]
+    targets:
+      # 19-d: Upbit's KRW pair list (06 6-14). Public data without a key; broker-upbit allows instrument on this path only.
+      broker-upbit-server:
+        base-url: http://127.0.0.1:8096
+        connect-timeout: 500ms
+        read-timeout: 5s

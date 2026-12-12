@@ -1,0 +1,5 @@
+{"eventId": "01a2a0e4-5c1d-7a10-8a3b-1c2d3e4f5a6b", "eventType": "risk.kill-switch.changed", "schemaVersion": 1,
+ "aggregateId": "GLOBAL", "aggregateVersion": 2, "occurredAt": "2026-12-09T01:00:00.123456Z",
+ "producer": "risk-server", "environment": null, "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3c",
+ "payload": {"scope": "GLOBAL", "state": "ON", "triggerKind": "MANUAL", "reason": "점검", "version": 2,
+  "changedAt": "2026-12-09T01:00:00.123456Z"}}

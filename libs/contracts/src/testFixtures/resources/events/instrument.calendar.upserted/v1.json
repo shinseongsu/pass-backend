@@ -1,0 +1,6 @@
+{"eventId": "01a25411-bb92-736e-9205-932555fd51f3", "eventType": "instrument.calendar.upserted", "schemaVersion": 1,
+ "aggregateId": "CALENDAR:DOMESTIC:2026-01-01", "aggregateVersion": 0, "occurredAt": "2026-12-08T05:12:58.002612Z",
+ "producer": "instrument-server", "environment": null, "traceId": "8a2d2e76ff4ab7f3051c9fef954fae0c",
+ "payload": {"market": "DOMESTIC", "tradeDate": "2026-01-01", "tradingDay": true, "openDay": true, "settlementDay": true,
+  "earlyClose": false, "sessions": [{"session": "REGULAR", "opensAt": "2026-01-01T00:00:00Z", "closesAt": "2026-01-01T06:30:00Z"}],
+  "dst": false}}

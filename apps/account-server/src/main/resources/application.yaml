@@ -1,0 +1,96 @@
+spring:
+  application:
+    name: account-server
+  # Per-user copy in Vitess (03 4.1, 9단계): vtgate's MySQL port, keyspace `account` (sharded by user_id).
+  datasource:
+    url: jdbc:mysql://127.0.0.1:15306/account
+    username: account_app
+    password: ${PASS_DB_ACCOUNT_PASSWORD:}
+    # All copy times are UTC (03 4.1): JDBC connectionTimeZone=UTC is a support-persistence default (PersistenceDefaults).
+  flyway:
+    # Flyway's history table cannot live in a sharded keyspace (00 9장): it goes to the unsharded `account_meta`, and
+    # the migrations name `account.<table>` themselves.
+    default-schema: account_meta
+    schemas: [account_meta]
+    create-schemas: false
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      # Own keys account:* and read only on market:quote:* (infra/redis/users.acl.tmpl).
+      username: account
+      password: ${PASS_REDIS_ACCOUNT_PASSWORD:}
+      timeout: 200ms
+  kafka:
+    # Shared client defaults come from support-kafka `KafkaDefaults` (01 7.1); only differences here.
+    consumer:
+      max-poll-records: 100
+server:
+  # Behind the gateway (8080) since stage 4 (서버구성_아키텍처.md 2장).
+  address: 127.0.0.1
+  port: 8082
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # account-server reads no broker keys.
+    allowed:
+      - PASS_DB_ACCOUNT_PASSWORD
+      - PASS_REDIS_ACCOUNT_PASSWORD
+      - PASS_ACCOUNT_BROKER_KEY_OWNERS
+  account:
+    # KIS 키 주인 (사용자 결정 C1, 2026-12-10): `/api/account` (서버 .env의 KIS 모의계좌 잔고)를 볼 수 있는 사용자 ID
+    # (auth user_id UUID, 쉼표로 여럿). 비어 있으면 아무도 못 보고 모두 404. 12단계 관리자 화면으로 옮기기 전까지.
+    broker-key-owners: ${PASS_ACCOUNT_BROKER_KEY_OWNERS:}
+    # 03 13장 9단계: DIRECT (broker-virtual) → COMPARE (answer from broker-virtual, log copy differences) → COPY.
+    read-mode: COMPARE
+    # 출처마다 "본인 잔고·체결 계산에 써도 됨" (사용자 결정 2026-12-09, 04 2-1 `OWNER_ONLY` 뜻 ③).
+    own-account-quote-sources:
+      KIS: true     # 사용자 결정: KIS 시세는 계좌 주인 본인 평가에
+      TOSS: false   # 약관: 제3자 제공 금지 (06 6-13)
+      KRX: false    # 약관: 제3자 제공 금지 (03 13-2)
+      UPBIT: true   # 사용자 결정 2026-12-11: 본인 코인 계좌 평가에만 (다른 사용자 노출은 market 설정, 계속 꺼짐)
+      BITHUMB: true # 같은 결정 (업비트 값이 없을 때의 평가)
+    # 대사 주기 (사용자 결정 03 14장 4번: 장중 2분). Only accounts changed since the last run, or STALE ones.
+    reconcile-interval: 2m
+    reconcile-batch: 200
+    # 장 마감 30분 뒤 전체 대사 1회 + 장 마감 확정 사본 (03 9.2·9.3, 9-f), market local time. Checked every minute.
+    eod-after:
+      DOMESTIC: "16:00"
+      OVERSEAS: "16:30"
+      CRYPTO: "23:55"    # 코인은 마감이 없다: 한국 시간 하루(C-7)를 23:55에 닫는다
+    # processed_event 35일 (01 4.4), cleaned daily 04:30 Seoul.
+    processed-event-keep: 35d
+    # 가짜 사본 줄 정리 (결정 C3, 03 13-3 ⑤): 1시간 넘게 그대로인 열린 주문 사본 줄을 30분마다 100개씩 broker-virtual에 하나씩
+    # 물어, broker-virtual에 없는 주문(ORDER_NOT_FOUND)만 지운다. 닫힌 주문이면 그 상태로 고치고, 열려 있으면 둔다.
+    orphan-after: 1h
+    orphan-interval: 30m
+    orphan-batch: 100
+  internal-api:
+    # The screen API is reachable only through the gateway (signed calls), not directly.
+    protected-path-prefixes: [/internal/, /api/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+      # 05 6-7 11·12번 (9-d). corporate-action (03 6.3) joins in its stage. The owner is the signed X-Pass-User-Id.
+      - pattern: /internal/v1/accounts/*/risk-snapshot
+        callers: [risk-server]
+    targets:
+      # Virtual accounts (09 6.2): screen reads in DIRECT/COMPARE, and the copy's balance pulls (03 9.2).
+      broker-virtual-server:
+        base-url: http://127.0.0.1:8094
+        connect-timeout: 500ms
+        read-timeout: 3s
+      # End-of-day run (03 9.3): trading-day flag and FX for non-KRW closes. Allowed by instrument for account-server.
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 300ms
+        read-timeout: 2s
+      broker-kis-server:
+        base-url: http://127.0.0.1:8085
+        connect-timeout: 500ms
+        # A US paper balance pages through three exchanges at 1s intervals, so allow well beyond that.
+        read-timeout: 25s
+        # Each retry would repeat the paced KIS paging; let the user retry instead.
+        get-retries: 0

@@ -1,0 +1,5 @@
+{"eventId": "01a25c00-0000-7000-8000-000000000012", "eventType": "broker.health.changed", "schemaVersion": 1,
+ "aggregateId": "KIS:kr-demo:WS_QUOTE", "aggregateVersion": 1765238400000001, "occurredAt": "2026-12-09T00:00:00Z",
+ "producer": "broker-kis-server", "environment": "kr-demo", "traceId": null,
+ "payload": {"broker": "KIS", "environment": "kr-demo", "component": "WS_QUOTE", "status": "UP", "circuitState": null,
+  "failuresLastMinute": 0, "reason": null, "since": "2026-12-09T00:00:00Z", "tokenExpiresAt": null, "upstream": "KIS"}}

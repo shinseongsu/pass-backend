@@ -1,0 +1,6 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). No secrets here.
+pass:
+  broker:
+    kis:
+      # Fixed so the internal account ID survives restarts. KIS_ACCOUNT_ID in .env still wins.
+      account-id: ${KIS_ACCOUNT_ID:01936f5e-0000-7000-8000-00000000a001}

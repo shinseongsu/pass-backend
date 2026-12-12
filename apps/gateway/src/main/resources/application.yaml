@@ -1,0 +1,185 @@
+spring:
+  application:
+    name: gateway
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      # Read-only on auth's session keys, read-write on gw:* (infra/redis/users.acl.tmpl).
+      username: gateway
+      password: ${PASS_REDIS_GATEWAY_PASSWORD:}
+      timeout: 500ms
+  # Keeps traceId in log lines across reactive threads.
+  reactor:
+    context-propagation: auto
+  # No Lettuce (Redis) spans in the gateway (2026-12-09 5회차). When a browser closes an SSE stream while the session
+  # re-check's Redis command is in flight, Lettuce 7.8 MicrometerTracing reports the cancel on an observation it never
+  # started and reactor-netty logs "Span wasn't started" as an uncaught ERROR. Request spans and trace IDs are unchanged.
+  autoconfigure:
+    exclude: org.springframework.boot.data.redis.autoconfigure.observation.LettuceObservationAutoConfiguration
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 500
+            response-timeout: 20s
+          globalcors:
+            cors-configurations:
+              "[/**]":
+                allowed-origins: [http://localhost:3000, http://127.0.0.1:3000, http://localhost:3003, http://127.0.0.1:3003]
+                allowed-methods: [GET, POST, PUT, PATCH, DELETE]
+                allowed-headers: [Content-Type, X-Step-Up-Token]
+                allow-credentials: true
+          # Route table (02-입구-인증-관리.md 6.1.1). Only servers that exist are listed; anything else is 404.
+          routes:
+            # Every id starting with "auth-" receives the login cookies (CookieScopeFilter); no other route does.
+            - id: auth-api
+              uri: http://127.0.0.1:8081
+              predicates:
+                - Path=/api/v1/auth/**
+            # Operator login (09 16장). Its cookie pass_admin_at is scoped to /admin/v1 by auth-server.
+            - id: auth-admin
+              uri: http://127.0.0.1:8081
+              predicates:
+                - Path=/admin/v1/auth/**
+            - id: auth-me
+              uri: http://127.0.0.1:8081
+              predicates:
+                - Path=/api/v1/me,/api/v1/me/**
+            - id: instrument
+              uri: http://127.0.0.1:8087
+              predicates:
+                - Path=/api/v1/instruments/**,/api/v1/calendar,/api/v1/calendar/**,/api/v1/fx/**
+              filters:
+                - name: Retry
+                  args:
+                    retries: 1
+                    methods: GET
+                    series: ""
+                    exceptions: java.net.ConnectException
+            # Account SSE (03 6.2, 9-d): no answer time limit (account sends `heartbeat` every 15s) and no retry. Before
+            # `account-v1` so it wins (same layout as market-stream, 아키텍처 D-4).
+            - id: account-stream
+              uri: http://127.0.0.1:8082
+              predicates:
+                - Path=/api/v1/accounts/stream
+              metadata:
+                response-timeout: -1
+            # Virtual accounts (03 6.1, 09): list, balance, orders, daily closes. 30 s like 02 6.1.1 `/api/v1/accounts/**`.
+            - id: account-v1
+              uri: http://127.0.0.1:8082
+              predicates:
+                - Path=/api/v1/accounts,/api/v1/accounts/**
+              metadata:
+                response-timeout: 30000
+              filters:
+                - name: Retry
+                  args:
+                    retries: 1
+                    methods: GET
+                    series: ""
+                    exceptions: java.net.ConnectException
+            # Orders (05 6-1, 02 6.1.1): 12 s answer limit, longer than trade's own (risk 0.8 s + broker 5 s, 6.1.6).
+            # Never retried here: a second POST could be a second order. The screen asks again with the same clientOrderId.
+            - id: trade-orders
+              uri: http://127.0.0.1:8084
+              predicates:
+                - Path=/api/v1/orders,/api/v1/orders/**
+              metadata:
+                response-timeout: 12000
+            # Risk (05 6-9): read-only screens (kill switch state, the user's limits and today's use).
+            - id: risk
+              uri: http://127.0.0.1:8088
+              predicates:
+                - Path=/api/v1/risk/**
+              filters:
+                - name: Retry
+                  args:
+                    retries: 1
+                    methods: GET
+                    series: ""
+                    exceptions: java.net.ConnectException
+            # Dashboard SSE (04 6.5): no response time limit (the stream stays open; market sends ": ping" every 15s)
+            # and no retry. Listed before `market` so it wins.
+            - id: market-stream
+              uri: http://127.0.0.1:8083
+              predicates:
+                - Path=/api/v1/market/stream
+              metadata:
+                response-timeout: -1
+            # Quotes (04-시세.md 6.2): current price REST and the stream's symbol list.
+            - id: market
+              uri: http://127.0.0.1:8083
+              predicates:
+                - Path=/api/v1/market/**
+              filters:
+                - name: Retry
+                  args:
+                    retries: 1
+                    methods: GET
+                    series: ""
+                    exceptions: java.net.ConnectException
+            # The user's own notifications (07 B6, 10단계). Read only; retried once when the server refused the connection.
+            - id: notification
+              uri: http://127.0.0.1:8089
+              predicates:
+                - Path=/api/v1/notifications,/api/v1/notifications/**
+              filters:
+                - name: Retry
+                  args:
+                    retries: 1
+                    methods: GET
+                    series: ""
+                    exceptions: java.net.ConnectException
+            - id: account-balance
+              uri: http://127.0.0.1:8082
+              predicates:
+                - Path=/api/account
+              metadata:
+                # A US paper balance pages through three exchanges at 1s intervals.
+                response-timeout: 30000
+              filters:
+                # GET only: retry once when the server refused the connection. Writes are never retried.
+                - name: Retry
+                  args:
+                    retries: 1
+                    methods: GET
+                    series: ""
+                    exceptions: java.net.ConnectException
+server:
+  address: 127.0.0.1
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+management:
+  server:
+    # Health and metrics on their own local port, so /actuator never goes through the entrance (02 6.1.8).
+    address: 127.0.0.1
+    port: 18090
+pass:
+  env:
+    allowed:
+      - PASS_REDIS_GATEWAY_PASSWORD
+  gateway:
+    allowed-origins: [http://localhost:3000, http://127.0.0.1:3000, http://localhost:3003, http://127.0.0.1:3003]
+    admin-origins: [http://localhost:3003, http://127.0.0.1:3003]
+    rate-limit:
+      anon-per-minute: 60
+      login-per-minute: 10
+      refresh-per-minute: 30
+      read-per-minute: 600
+      write-per-minute: 60
+      admin-login-per-minute: 5
+      admin-per-minute: 30
+      order-per-minute: 30
+      order-per-second: 5
+    migration:
+      # Skeleton (02 6.1.5). The first real use is account → Vitess in stage 9.
+      routes: []
+  internal-api:
+    targets:
+      auth-server:
+        base-url: http://127.0.0.1:8081
+        read-timeout: 2s

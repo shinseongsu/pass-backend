@@ -1,0 +1,5 @@
+{"eventId": "01a25411-bb00-7000-8000-000000000002", "eventType": "instrument.fx.updated", "schemaVersion": 1,
+ "aggregateId": "FX:USDKRW", "aggregateVersion": 3, "occurredAt": "2026-12-08T05:12:58.002612Z",
+ "producer": "instrument-server", "environment": null, "traceId": null,
+ "payload": {"pair": "USDKRW", "rateDate": "2026-12-08", "kind": "DAILY_CLOSE", "rate": "1385.20", "source": "MANUAL",
+  "observedAt": "2026-12-08T05:12:58Z"}}

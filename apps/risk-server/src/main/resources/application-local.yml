@@ -1,0 +1,16 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  # Flyway with its own account (결정 C4): the server's `risk_app` reads and writes rows only.
+  flyway:
+    user: risk_migrator
+    password: ${PASS_DB_RISK_MIGRATOR_PASSWORD:local-risk-migrator-pass}
+  datasource:
+    password: ${PASS_DB_RISK_PASSWORD:local-risk-pass}
+  data:
+    redis:
+      password: ${PASS_REDIS_RISK_PASSWORD:local-redis-risk}
+pass:
+  risk:
+    # The fake broker sends ticks at any hour; check orders outside the session on a developer's machine only
+    # (same as broker-virtual's local setting). Never copy this to a shared or deployed profile.
+    require-regular-session: false

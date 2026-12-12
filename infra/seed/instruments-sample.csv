@@ -1,0 +1,14 @@
+# LOCAL EXAMPLE ONLY: a few well-known instruments to try search with. Not a source of truth.
+# Load real lists with: pnpm instrument:command import-instruments --file=/absolute/path.csv
+# std_code (ISIN) is left empty on purpose rather than typed from memory.
+exchange,symbol,std_code,name_ko,name_en,type,buy_unit_qty,sell_unit_qty,listed
+KRX,005930,,삼성전자,Samsung Electronics,STOCK,1,1,true
+KRX,000660,,SK하이닉스,SK hynix,STOCK,1,1,true
+KRX,035420,,NAVER,NAVER,STOCK,1,1,true
+KRX,035720,,카카오,Kakao,STOCK,1,1,true
+KRX,005380,,현대차,Hyundai Motor,STOCK,1,1,true
+KRX,069500,,KODEX 200,KODEX 200,ETF,1,1,true
+NASD,AAPL,,애플,Apple,STOCK,1,1,true
+NASD,MSFT,,마이크로소프트,Microsoft,STOCK,1,1,true
+NASD,NVDA,,엔비디아,NVIDIA,STOCK,1,1,true
+NYSE,KO,,코카콜라,Coca-Cola,STOCK,1,1,true

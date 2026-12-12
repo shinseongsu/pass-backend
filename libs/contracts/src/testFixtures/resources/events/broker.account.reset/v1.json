@@ -1,0 +1,6 @@
+{"eventId": "01a2a0e2-5c1d-7a10-8a3b-1c2d3e4f5a70", "eventType": "broker.account.reset", "schemaVersion": 1,
+ "aggregateId": "01a2a0e0-0000-7000-8000-00000000a001", "aggregateVersion": 2, "occurredAt": "2026-12-12T07:00:00.123456Z",
+ "producer": "broker-virtual-server", "environment": "kr-virtual", "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3c",
+ "payload": {"userId": "01a2a0e0-0000-7000-8000-0000000000b1", "market": "DOMESTIC", "environment": "kr-virtual", "currency": "KRW",
+  "previousAccountId": "01a2a0e0-0000-7000-8000-00000000a001", "accountId": "01a2a0e0-0000-7000-8000-00000000a002",
+  "generation": 2, "openingCash": "10000000", "canceledOrders": 1, "resetAt": "2026-12-12T07:00:00.123456Z"}}

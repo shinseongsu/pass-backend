@@ -1,0 +1,5 @@
+{
+  "environment": "upbit-public", "broker": "UPBIT", "market": "CRYPTO", "exchange": null, "symbol": "KRW-BTC", "currency": "KRW",
+  "price": "148601000", "prevClose": "148737000", "open": "148737000", "high": "149360000", "low": "148288000",
+  "volume": "212.38911576", "fetchedAt": "2026-12-11T01:00:00Z"
+}

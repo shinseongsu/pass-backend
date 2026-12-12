@@ -1,0 +1,131 @@
+{
+  "aliases": {
+    "instrument": {}
+  },
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "analysis": {
+      "tokenizer": {
+        "ko_nori": {
+          "type": "nori_tokenizer",
+          "decompound_mode": "mixed"
+        },
+        "edge": {
+          "type": "edge_ngram",
+          "min_gram": 1,
+          "max_gram": 20,
+          "token_chars": [
+            "letter",
+            "digit"
+          ]
+        },
+        "infix": {
+          "type": "ngram",
+          "min_gram": 2,
+          "max_gram": 3,
+          "token_chars": [
+            "letter",
+            "digit"
+          ]
+        }
+      },
+      "analyzer": {
+        "ko": {
+          "tokenizer": "ko_nori",
+          "filter": [
+            "lowercase"
+          ]
+        },
+        "prefix": {
+          "tokenizer": "edge",
+          "filter": [
+            "lowercase"
+          ]
+        },
+        "keyword_lower": {
+          "tokenizer": "keyword",
+          "filter": [
+            "lowercase"
+          ]
+        },
+        "infix": {
+          "tokenizer": "infix",
+          "filter": [
+            "lowercase"
+          ]
+        }
+      }
+    },
+    "index": {
+      "max_ngram_diff": 19
+    }
+  },
+  "mappings": {
+    "properties": {
+      "instrumentId": {
+        "type": "long"
+      },
+      "market": {
+        "type": "keyword"
+      },
+      "exchange": {
+        "type": "keyword"
+      },
+      "type": {
+        "type": "keyword"
+      },
+      "symbol": {
+        "type": "keyword",
+        "fields": {
+          "prefix": {
+            "type": "text",
+            "analyzer": "prefix",
+            "search_analyzer": "keyword_lower"
+          }
+        }
+      },
+      "stdCode": {
+        "type": "keyword"
+      },
+      "nameKo": {
+        "type": "text",
+        "analyzer": "ko",
+        "fields": {
+          "prefix": {
+            "type": "text",
+            "analyzer": "prefix",
+            "search_analyzer": "keyword_lower"
+          },
+          "raw": {
+            "type": "keyword"
+          },
+          "infix": {
+            "type": "text",
+            "analyzer": "infix"
+          }
+        }
+      },
+      "nameKoChosung": {
+        "type": "keyword"
+      },
+      "nameEn": {
+        "type": "text",
+        "analyzer": "standard",
+        "fields": {
+          "prefix": {
+            "type": "text",
+            "analyzer": "prefix",
+            "search_analyzer": "keyword_lower"
+          }
+        }
+      },
+      "listed": {
+        "type": "boolean"
+      },
+      "version": {
+        "type": "long"
+      }
+    }
+  }
+}

@@ -1,0 +1,104 @@
+spring:
+  application:
+    name: market-server
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      # Writes market:*; account and risk read market:quote:* only (infra/redis/users.acl.tmpl).
+      username: market
+      password: ${PASS_REDIS_MARKET_PASSWORD:}
+      timeout: 500ms
+  kafka:
+    # Shared client defaults come from support-kafka `KafkaDefaults` (01 7.1, R-11); only differences here.
+    consumer:
+      max-poll-records: 500
+    producer:
+      properties:
+        linger.ms: 5
+server:
+  address: 127.0.0.1
+  port: 8083
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    allowed:
+      - PASS_REDIS_MARKET_PASSWORD
+  market:
+    # Closed markets are not subscribed at the broker (04 6.4). application-local.yml turns this off for the fake broker.
+    subscribe-only-in-session: true
+    # How long a fetched quote is served from Redis before asking the source again.
+    reuse-for: 3s
+    # Quote sources in order (04-시세.md 2-1). A failing source hands over to the next one. `markets`: which keys a source
+    # is asked for (stocks: DOMESTIC, OVERSEAS; coins: CRYPTO), so the order is per market.
+    # share-with-other-users=false: only the key owners (owner-user-ids) see this source's values.
+    sources:
+      KIS:
+        priority: 1
+        markets: [DOMESTIC, OVERSEAS]
+        enabled: true
+        # KIS quote redistribution is not confirmed (남은작업 2장): key owner only until it is.
+        share-with-other-users: false
+        owner-user-ids: []
+        attribution: "한국투자증권 모의투자"
+      TOSS:
+        priority: 2
+        markets: [DOMESTIC, OVERSEAS]
+        # Toss FAQ: own trading only, no distribution to third parties (06 6-13). broker-toss-server needs the Toss key
+        # (TOSS_CLIENT_ID, TOSS_CLIENT_SECRET in backend/.env). enabled: used as a fallback for key owners only.
+        enabled: false
+        share-with-other-users: false
+        owner-user-ids: []
+        attribution: "토스증권"
+        # Internal comparison with the price on screen (04 2-1 대조); never shown. Turn on once the Toss key is set.
+        compare: false
+      # Coins (06 6-14): public quotes without a key through broker-upbit-server / broker-bithumb-server. Neither may be shown
+      # to other users by the exchanges' terms (업비트 Open API 이용약관 제5조: 무단 사용·복제·배포·영리 이용 금지; 빗썸 API
+      # 이용약관 제6조: 시세 등 데이터를 타인에게 양도 금지). Turn share-with-other-users on only after the exchange agrees.
+      UPBIT:
+        priority: 1
+        markets: [CRYPTO]
+        enabled: true
+        share-with-other-users: false
+        owner-user-ids: []
+        attribution: "업비트"
+      BITHUMB:
+        priority: 2
+        markets: [CRYPTO]
+        enabled: true
+        share-with-other-users: false
+        owner-user-ids: []
+        attribution: "빗썸"
+  internal-api:
+    protected-path-prefixes: [/internal/, /api/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+    targets:
+      broker-kis-server:
+        base-url: http://127.0.0.1:8085
+        connect-timeout: 500ms
+        # KIS paper calls are paced 1s apart in broker-kis-server, so a few queued requests take seconds.
+        read-timeout: 10s
+        get-retries: 0
+      broker-toss-server:
+        base-url: http://127.0.0.1:8095
+        connect-timeout: 500ms
+        read-timeout: 6s
+        get-retries: 0
+      broker-upbit-server:
+        base-url: http://127.0.0.1:8096
+        connect-timeout: 500ms
+        read-timeout: 4s
+        get-retries: 0
+      broker-bithumb-server:
+        base-url: http://127.0.0.1:8097
+        connect-timeout: 500ms
+        read-timeout: 4s
+        get-retries: 0
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 500ms
+        read-timeout: 2s

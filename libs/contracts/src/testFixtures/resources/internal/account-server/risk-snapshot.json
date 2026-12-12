@@ -1,0 +1,18 @@
+{
+  "accountId": "0193a1b2-0000-7000-8000-00000000a001",
+  "market": "DOMESTIC",
+  "environment": "kr-virtual",
+  "currency": "KRW",
+  "asOf": "2026-12-09T05:10:00Z",
+  "snapshotAt": "2026-12-09T05:09:58.120Z",
+  "stale": false,
+  "estimated": false,
+  "cash": "9300000",
+  "totalAssets": "10020000",
+  "dailyPnl": "20000",
+  "dailyPnlBase": "10000000",
+  "dailyPnlBasis": "PREVIOUS_CLOSE",
+  "positions": [
+    { "exchange": "KRX", "symbol": "005930", "quantity": "10", "value": "720000", "estimated": false }
+  ]
+}

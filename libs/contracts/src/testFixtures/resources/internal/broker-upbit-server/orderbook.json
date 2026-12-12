@@ -1,0 +1,6 @@
+{
+  "environment": "upbit-public", "broker": "UPBIT", "market": "CRYPTO", "symbol": "KRW-BTC",
+  "asks": [{"price": "148520000", "quantity": "0.0134662"}, {"price": "148590000", "quantity": "0.00075646"}],
+  "bids": [{"price": "148490000", "quantity": "0.04296774"}, {"price": "148360000", "quantity": "0.00000001"}],
+  "bookedAt": "2026-12-11T00:59:59.762Z", "fetchedAt": "2026-12-11T01:00:00Z"
+}

@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: notification-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/notification
+    username: notification_app
+    password: ${PASS_DB_NOTIFICATION_PASSWORD:}
+server:
+  address: 127.0.0.1
+  port: 8089
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # Only these names are read from backend/.env (01-공통-인프라.md 부록 C).
+    allowed:
+      - PASS_DB_NOTIFICATION_PASSWORD
+      - PASS_DB_NOTIFICATION_MIGRATOR_PASSWORD
+      - PASS_NOTIFY_SLACK_WEBHOOK_URL
+      - PASS_GRAFANA_WEBHOOK_TOKEN
+  notification:
+    # Operators' Slack incoming webhook (사용자가 만듦, 남은작업 1장). Empty = operator messages go to the log.
+    slack-webhook-url: ${PASS_NOTIFY_SLACK_WEBHOOK_URL:}
+    # Grafana's alert webhook token (08 11.4). Empty = every webhook call is refused.
+    grafana-webhook-token: ${PASS_GRAFANA_WEBHOOK_TOKEN:}
+  internal-api:
+    # The user's list only through the gateway (signed). /webhooks/** has its own token (GrafanaWebhookController).
+    protected-path-prefixes: [/internal/, /api/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+    # 종목 이름 for user messages (결정 A4): instrument allows notification-server on `/internal/v1/instruments/*/*` only.
+    # Short limits: the call runs on the Kafka listener thread, and a failure only means "code without name".
+    targets:
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 300ms
+        read-timeout: 1s
+        get-retries: 0

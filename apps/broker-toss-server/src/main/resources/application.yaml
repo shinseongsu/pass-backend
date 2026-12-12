@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: broker-toss-server
+server:
+  address: 127.0.0.1
+  port: 8095
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # Toss key (06 6-13): the user puts these in backend/.env. Without them every quote answers CONFIGURATION_REQUIRED.
+    allowed:
+      - TOSS_CLIENT_ID
+      - TOSS_CLIENT_SECRET
+      - PASS_BROKER_TOSS_BASE_URL
+  broker:
+    toss:
+      client-id: ${TOSS_CLIENT_ID:}
+      client-secret: ${TOSS_CLIENT_SECRET:}
+      # Points at a fake server. Accepted only with the local or test profile.
+      base-url: ${PASS_BROKER_TOSS_BASE_URL:}
+  internal-api:
+    allowed-callers:
+      - pattern: /internal/v1/broker/health
+        callers: ["*"]
+      - pattern: /internal/v1/broker/quotes/**
+        callers: [market-server]

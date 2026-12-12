@@ -1,0 +1,225 @@
+{
+  "uid": "pass-overview",
+  "title": "pass 전체 상태",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "tags": [
+    "pass"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "서버 살아 있음 (1 = 응답)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pass-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"pass-servers\"}",
+          "legendFormat": "{{server}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pass-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "요청 수 (초당)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pass-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (server) (rate(http_server_requests_seconds_count[1m]))",
+          "legendFormat": "{{server}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pass-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "5xx 응답 (초당)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pass-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (server) (rate(http_server_requests_seconds_count{status=~\"5..\"}[1m]))",
+          "legendFormat": "{{server}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pass-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "결과 불명 30분 넘은 주문",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pass-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(pass_trade_orders_unknown_overdue)",
+          "legendFormat": "trade",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pass-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "사본 대사 3번 연속 차이 계좌",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pass-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 13,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(pass_account_reconcile_drifting_accounts)",
+          "legendFormat": "account",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pass-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "알림 발송 (5분)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pass-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (channel, result) (increase(pass_notification_sent_total[5m]))",
+          "legendFormat": "{{channel}} {{result}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pass-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "JVM 힙 사용량",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pass-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (server) (jvm_memory_used_bytes{area=\"heap\"})",
+          "legendFormat": "{{server}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pass-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "DB 연결 풀 사용 중",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pass-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (server) (hikaricp_connections_active)",
+          "legendFormat": "{{server}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pass-prometheus"
+          }
+        }
+      ]
+    }
+  ]
+}

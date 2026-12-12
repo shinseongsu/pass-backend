@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "market": "DOMESTIC", "exchange": null, "symbol": "005930", "channel": "QUOTE", "status": "ACTIVE", "reason": null },
+    { "market": "OVERSEAS", "exchange": "NAS", "symbol": "AAPL", "channel": "QUOTE", "status": "POLLING", "reason": "NO_PAPER_WEBSOCKET" }
+  ],
+  "limit": 40, "used": 1, "connected": true, "lastFrameAt": "2026-12-09T01:00:00Z"
+}

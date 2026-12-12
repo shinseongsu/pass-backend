@@ -1,0 +1,7 @@
+{
+  "subscriber": "market-server",
+  "items": [
+    { "market": "DOMESTIC", "exchange": null, "symbol": "005930", "channel": "QUOTE" },
+    { "market": "OVERSEAS", "exchange": "NAS", "symbol": "AAPL", "channel": "QUOTE" }
+  ]
+}

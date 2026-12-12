@@ -1,0 +1,5 @@
+{"brokerRequestId": "01a2a0e1-0000-7000-8000-000000000001:1", "clientOrderId": "01a2a0e1-0000-7000-8000-0000000000c1",
+ "orderId": "01a2a0e1-0000-7000-8000-000000000001", "accountId": "01a2a0e0-0000-7000-8000-00000000a001",
+ "environment": "kr-virtual", "market": "DOMESTIC", "exchange": "KRX", "symbol": "005930", "side": "BUY",
+ "orderType": "LIMIT", "quantity": "10", "price": "70000", "currency": "KRW",
+ "orderAmount": null, "instrumentType": "STOCK"}

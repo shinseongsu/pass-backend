@@ -1,0 +1,5 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  data:
+    redis:
+      password: ${PASS_REDIS_GATEWAY_PASSWORD:local-redis-gateway}

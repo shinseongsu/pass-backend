@@ -1,0 +1,21 @@
+{
+  "orders": [
+    {
+      "orderId": "0193a1b2-0000-7000-8000-0000000000a1",
+      "clientOrderId": "c-0193a1b2-0000-7000-8000-0000000000a1",
+      "symbol": "005930",
+      "exchange": "KRX",
+      "side": "BUY",
+      "orderType": "LIMIT",
+      "quantity": "2",
+      "limitPrice": "70000",
+      "status": "FILLED",
+      "rejectCode": null,
+      "filledQuantity": "2",
+      "averageFillPrice": "69900",
+      "acceptedAt": "2026-12-09T01:00:00Z",
+      "updatedAt": "2026-12-09T01:00:01.250Z",
+      "orderAmount": null
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{"eventId": "01a25377-ea39-7ba3-b0aa-40a7e19ed834", "eventType": "auth.security.login-succeeded", "schemaVersion": 1,
+ "aggregateId": "01a25377-ddfc-758f-8896-91fa74206bbd", "aggregateVersion": 1796696697401, "occurredAt": "2026-12-08T02:24:57.401272Z",
+ "producer": "auth-server", "environment": null, "traceId": "e7d3673ae553252d49ca9f4852c9e291",
+ "payload": {"type": "LOGIN_SUCCEEDED", "userId": "01a25377-ddfc-758f-8896-91fa74206bbd", "severity": "INFO", "ipMasked": "127.0.0.x",
+  "deviceId": "01a25377-eaad-748a-b4c5-7c1c23cf2a8f", "newDevice": true}}

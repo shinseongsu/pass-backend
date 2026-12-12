@@ -1,0 +1,7 @@
+{
+  "broker": "KIS",
+  "accounts": [
+    { "accountId": "01936f5e-0000-7000-8000-000000000001", "broker": "KIS", "environment": "kr-demo", "market": "DOMESTIC", "currency": "KRW", "orderEnabled": false },
+    { "accountId": "01936f5e-0000-7000-8000-000000000001", "broker": "KIS", "environment": "us-demo", "market": "OVERSEAS", "currency": "USD", "orderEnabled": false }
+  ]
+}

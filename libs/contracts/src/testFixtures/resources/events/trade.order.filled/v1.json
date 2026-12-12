@@ -1,0 +1,11 @@
+{"eventId": "01a2a0e3-5c1d-7a10-8a3b-1c2d3e4f5a6b", "eventType": "trade.order.filled", "schemaVersion": 1,
+ "aggregateId": "01a2a0e1-0000-7000-8000-000000000001", "aggregateVersion": 4, "occurredAt": "2026-12-09T01:00:01.223456Z",
+ "producer": "trade-server", "environment": "kr-virtual", "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3c",
+ "payload": {"orderId": "01a2a0e1-0000-7000-8000-000000000001", "clientOrderId": "01a2a0e1-0000-7000-8000-0000000000c1",
+  "kind": "NEW", "parentOrderId": null, "userId": "01a2a0e0-0000-7000-8000-0000000000b1",
+  "accountId": "01a2a0e0-0000-7000-8000-00000000a001", "market": "DOMESTIC", "broker": "VIRTUAL", "symbol": "005930",
+  "exchangeCode": "KRX", "side": "BUY", "orderType": "LIMIT", "quantity": "10", "price": "70000", "currency": "KRW",
+  "fromStatus": "ACCEPTED", "status": "FILLED", "cause": "EXECUTION", "brokerOrderNo": "01a2a0e1-0000-7000-8000-000000000001",
+  "filledQuantity": "10", "avgFillPrice": "70000", "remainingQuantity": "0",
+  "lastFill": {"executionNo": "01a2a0e1-0000-7000-8000-000000000001:1", "quantity": "10", "price": "70000", "executedAt": "2026-12-09T01:00:01Z"},
+  "rejectKind": null, "rejectCode": null, "closeReason": null, "source": "manual", "attention": null, "orderAmount": null}}

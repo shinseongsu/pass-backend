@@ -1,0 +1,8 @@
+{"eventId": "01a25c00-0000-7000-8000-000000000013", "eventType": "market.quote.updated", "schemaVersion": 1,
+ "aggregateId": "DOMESTIC:005930", "aggregateVersion": 0, "occurredAt": "2026-12-09T00:33:54.123Z",
+ "producer": "market-server", "environment": "kr-demo", "traceId": null,
+ "payload": {"market": "DOMESTIC", "symbol": "005930", "exchange": "KRX", "currency": "KRW", "price": "71900", "change": "-100",
+  "changeRate": "-0.14", "open": "72100", "high": "72400", "low": "71700", "tradeVolume": "1", "volume": "3052507",
+  "tradeAmount": "219853241700", "tradedAt": "2026-12-09T00:33:54Z", "session": null, "source": "KIS_WS", "broker": "KIS",
+  "state": "LIVE", "feedNote": null, "seq": "1765240434000001", "sourceEventId": "01a25c00-0000-7000-8000-000000000010",
+  "brokerEventAt": "2026-12-09T00:33:54.050Z", "visibility": "OWNER_ONLY", "sourceId": "KIS"}}

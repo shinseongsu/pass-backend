@@ -1,0 +1,108 @@
+package com.pass.support.internalapi
+
+import com.pass.core.ServerName
+import com.pass.core.SystemTier
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.springframework.util.AntPathMatcher
+import org.yaml.snakeyaml.Yaml
+
+/**
+ * 업무 계층 규칙 (서버구성_아키텍처.md 2-1장, 아키텍처 점검 C-12), checked on every server's real call table:
+ * `pass.internal-api.allowed-callers` (who may call me) and `targets` (whom I call), against `ServerName.tier`.
+ */
+class TierRulesTests {
+    private data class Call(val caller: String, val target: String, val path: String, val where: String)
+
+    private val apps = File(System.getProperty("pass.apps-dir")).listFiles()!!.filter { File(it, CONFIG).isFile }.sortedBy { it.name }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun internalApi(app: File): Map<String, Any?> {
+        val root = File(app, CONFIG).inputStream().use { Yaml().load<Map<String, Any?>>(it) } ?: emptyMap()
+        return ((root["pass"] as Map<String, Any?>?)?.get("internal-api") as Map<String, Any?>?).orEmpty()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private val calls: List<Call> = apps.flatMap { app ->
+        val config = internalApi(app)
+        val allowed = (config["allowed-callers"] as List<Map<String, Any?>>?).orEmpty().flatMap { rule ->
+            (rule["callers"] as List<String>).map { Call(it, app.name, rule["pattern"] as String, "${app.name} allowed-callers") }
+        }
+        val targets = (config["targets"] as Map<String, Any?>?).orEmpty().keys.map { Call(app.name, it, "*", "${app.name} targets") }
+        allowed + targets
+    }
+
+    private fun tier(name: String): SystemTier? = ServerName.fromId(name)?.tier
+
+    /**
+     * Who really gets in on [path] at [app]: the callers of the first matching rule, like `InternalAuthFilter` (first match
+     * wins). A broad rule above the order rule (broker 경로 전체 ← account-server) opens orders without naming
+     * the order path, so the order rule alone proves nothing (보안 점검 5회차 S-20).
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun admitted(app: File, path: String): List<String> =
+        (internalApi(app)["allowed-callers"] as List<Map<String, Any?>>?).orEmpty()
+            .firstOrNull { AntPathMatcher().match(it["pattern"] as String, path) }?.let { it["callers"] as List<String> }.orEmpty()
+
+    @Test
+    fun `order, cancel, order lookup, risk check and kill switch paths admit exactly their one caller (first match wins)`() {
+        val brokerOrders = listOf("/internal/v1/broker/orders", "/internal/v1/broker/orders/cancel", "/internal/v1/broker/orders/by-request/x:1")
+        val wrong = apps.filter { it.name.startsWith("broker-") }.flatMap { app ->
+            brokerOrders.map { "${app.name} $it" to admitted(app, it) }.filter { (_, callers) -> callers.isNotEmpty() && callers != listOf(ServerName.TRADE.id) }
+        } + apps.filter { it.name == "risk-server" }.flatMap { app ->
+            listOf("/internal/v1/risk/checks" to ServerName.TRADE.id, "/internal/v1/admin/risk/kill-switch/on" to ServerName.ADMIN.id,
+                "/internal/v1/admin/risk/kill-switch/release" to ServerName.ADMIN.id)
+                .map { (path, only) -> Triple("${app.name} $path", admitted(app, path), only) }
+                .filter { (_, callers, only) -> callers != listOf(only) }.map { it.first to it.second }
+        }
+        assertEquals(emptyList(), wrong)
+        assertTrue(apps.any { admitted(it, brokerOrders.first()) == listOf(ServerName.TRADE.id) }, "no broker order rule was read")
+    }
+
+    /** 결정 A4: notification reads one instrument's name only — never order rules, ticks, calendar or hand entry (보안 9회차). */
+    @Test
+    fun `notification-server reaches instrument-server only on the one-instrument path`() {
+        val instrument = apps.single { it.name == "instrument-server" }
+        val notification = ServerName.NOTIFICATION.id
+        assertTrue(notification in admitted(instrument, "/internal/v1/instruments/KRX/005930"))
+        val closed = listOf("/internal/v1/instruments/KRX/005930/order-rules", "/internal/v1/instruments/KRX/005930/", "/internal/v1/instruments/tick",
+            "/internal/v1/calendar/now", "/internal/v1/fx/latest", "/internal/v1/admin/instruments/KRX/005930", "/api/v1/instruments/KRX/005930")
+        assertEquals(emptyList(), closed.filter { notification in admitted(instrument, it) })
+    }
+
+    @Test
+    fun `every server named in a call table is a known server`() {
+        val unknown = calls.flatMap { listOf(it.caller, it.target).map { name -> name to it.where } }
+            .filter { (name, _) -> name != "*" && ServerName.fromId(name) == null }
+        assertEquals(emptyList(), unknown)
+        assertTrue(calls.size > 20, "the call tables were not read")
+    }
+
+    @Test
+    fun `core ledger servers never call information or operations servers (rule 3)`() {
+        val wrong = calls.filter { tier(it.caller) == SystemTier.CORE_LEDGER && tier(it.target) in setOf(SystemTier.INFORMATION, SystemTier.OPERATIONS) }
+        assertEquals(emptyList(), wrong)
+    }
+
+    @Test
+    fun `core ledger servers read market data only from Kafka and Redis, never by a call (rule 4)`() {
+        assertEquals(emptyList(), calls.filter { tier(it.caller) == SystemTier.CORE_LEDGER && tier(it.target) == SystemTier.MARKET_DATA })
+    }
+
+    @Test
+    fun `only trade-server may send orders to a broker, and the gateway reaches internal paths only of channel servers (rule 2)`() {
+        val orderRules = calls.filter { it.target.startsWith("broker-") && it.path.startsWith("/internal/v1/broker/orders") }
+        assertTrue(orderRules.isNotEmpty())
+        assertEquals(emptyList(), orderRules.filter { it.caller != ServerName.TRADE.id })
+        // The gateway's own internal calls are its login checks (auth JWKS); orders reach trade only through /api.
+        assertEquals(emptyList(), calls.filter {
+            it.caller == ServerName.GATEWAY.id && it.path.startsWith("/internal/") && tier(it.target) != SystemTier.CHANNEL
+        })
+    }
+
+    private companion object {
+        const val CONFIG = "src/main/resources/application.yaml"
+    }
+}

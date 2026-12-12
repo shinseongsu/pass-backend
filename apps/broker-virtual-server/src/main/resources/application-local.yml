@@ -1,0 +1,13 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  # Flyway with its own account (결정 C4): the server's `broker_virtual_app` reads and writes rows only.
+  flyway:
+    user: broker_virtual_migrator
+    password: ${PASS_DB_BROKER_VIRTUAL_MIGRATOR_PASSWORD:local-broker-virtual-migrator-pass}
+  datasource:
+    password: ${PASS_DB_BROKER_VIRTUAL_PASSWORD:local-broker-virtual-pass}
+pass:
+  broker-virtual:
+    # The fake broker sends ticks at any hour; accept orders and fill outside the session on a developer's machine only.
+    # Never copy this to a shared or deployed profile (09 8장 1번: 정규장만).
+    require-regular-session: false

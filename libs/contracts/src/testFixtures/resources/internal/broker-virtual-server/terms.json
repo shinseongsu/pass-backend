@@ -1,0 +1,28 @@
+{
+  "provisional": true,
+  "openingCash": {
+    "DOMESTIC": "10000000",
+    "OVERSEAS": "10000",
+    "CRYPTO": "10000000"
+  },
+  "fees": {
+    "DOMESTIC": { "commissionRate": "0.000140527", "sellTaxRate": "0.002" },
+    "OVERSEAS": { "commissionRate": "0", "sellTaxRate": "0" },
+    "CRYPTO": { "commissionRate": "0.0005", "sellTaxRate": "0" }
+  },
+  "settlement": "IMMEDIATE",
+  "marketOrderBufferRate": "0.05",
+  "minOrderAmount": { "CRYPTO": "5000" },
+  "feesByType": {
+    "DOMESTIC": {
+      "STOCK": { "commissionRate": "0.000140527", "sellTaxRate": "0.002" },
+      "ETF": { "commissionRate": "0.000140527", "sellTaxRate": "0" }
+    },
+    "OVERSEAS": {
+      "STOCK": { "commissionRate": "0", "sellTaxRate": "0" }
+    },
+    "CRYPTO": {
+      "CRYPTO": { "commissionRate": "0.0005", "sellTaxRate": "0" }
+    }
+  }
+}

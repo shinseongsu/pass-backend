@@ -1,0 +1,14 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  data:
+    redis:
+      password: ${PASS_REDIS_MARKET_PASSWORD:local-redis-market}
+pass:
+  market:
+    # The fake broker sends ticks at any hour; subscribe even when the exchange is closed (local only).
+    subscribe-only-in-session: false
+    sources:
+      KIS:
+        # On a developer's machine every local account belongs to the key owner, so KIS values may be shown.
+        # Never copy this to a shared or deployed profile (04-시세.md 2-1 노출 규칙).
+        share-with-other-users: true

@@ -1,0 +1,7 @@
+{"eventId": "01a25c00-0000-7000-8000-000000000010", "eventType": "broker.quote.trade", "schemaVersion": 1,
+ "aggregateId": "DOMESTIC:005930", "aggregateVersion": 0, "occurredAt": "2026-12-09T00:33:54.050Z",
+ "producer": "broker-kis-server", "environment": "kr-demo", "traceId": null,
+ "payload": {"broker": "KIS", "market": "DOMESTIC", "exchange": "KRX", "symbol": "005930", "delivery": "STREAM", "dataSource": "PAPER",
+  "price": "71900", "change": "-100", "changeRate": "-0.14", "tradeVolume": "1", "accumulatedVolume": "3052507", "asks": null, "bids": null,
+  "exchangeTime": "2026-12-09T00:33:54Z", "receivedAt": "2026-12-09T00:33:54.050Z", "delayed": false, "sequence": 81234,
+  "open": "72100", "high": "72400", "low": "71700", "tradeAmount": "219853241700"}}

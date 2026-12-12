@@ -1,0 +1,129 @@
+# Grafana alerting (08 11.4): rules on the servers' metrics → one webhook contact point → notification-server, which
+# sends to the operators' Slack (or the log when no webhook URL is set). Rules for metrics that do not exist yet come
+# with their stages. The token is interpolated from the container environment (compose.local.env).
+# No-data handling (08 10장): only `pass-server-down` alerts on no data; Prometheus errors alert on every rule (Error).
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: pass-notification
+    receivers:
+      - uid: pass-notification-webhook
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: http://host.docker.internal:8089/webhooks/v1/grafana
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: $PASS_GRAFANA_WEBHOOK_TOKEN
+policies:
+  - orgId: 1
+    receiver: pass-notification
+    group_by: ['alertname']
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 1h
+groups:
+  - orgId: 1
+    name: pass
+    folder: pass
+    interval: 30s
+    rules:
+      - uid: pass-trade-unknown-overdue
+        title: 결과 불명 30분 넘은 주문
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: pass-prometheus
+            model:
+              expr: 'max(pass_trade_orders_unknown_overdue)'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: {severity: critical}
+        annotations: {summary: "trade-server: 결과 불명(UNKNOWN) 주문이 30분 넘게 확정되지 않았습니다 (05 9-1). 관리자 확인 필요."}
+      - uid: pass-account-drift-streak
+        title: 사본 대사 3번 연속 차이
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: pass-prometheus
+            model:
+              expr: 'max(pass_account_reconcile_drifting_accounts)'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: {severity: warning}
+        annotations: {summary: "account-server: 3번 연속 대사에서 사본을 고친 계좌가 있습니다. 이벤트가 계속 빠지는지 확인 필요 (03 9.2)."}
+      - uid: pass-account-eod-failed
+        title: 장 마감 대사 실패
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: pass-prometheus
+            model:
+              expr: 'sum(increase(pass_account_eod_failed_accounts_total[30m]))'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: {severity: warning}
+        annotations: {summary: "account-server: 장 마감 대사를 하지 못한 계좌가 있습니다 (03 9.3)."}
+      - uid: pass-server-down
+        title: 서버 응답 없음
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: pass-prometheus
+            model:
+              expr: 'min(up{job="pass-servers",server=~"gateway|auth-server|account-server|market-server|trade-server|risk-server|instrument-server|broker-virtual-server|notification-server"})'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        # 08 10장 (J-3): no `up` series at all is itself an outage → Alerting. Prometheus down = query error → execErrState
+        # Error, which Grafana also sends (DatasourceError). The metric rules above keep OK: their "no data" means the
+        # server is off, which this rule already reports.
+        noDataState: Alerting
+        execErrState: Error
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Prometheus가 2분 넘게 서버 지표를 읽지 못했습니다 (08 11.4 지표 없음)."}

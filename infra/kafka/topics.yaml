@@ -1,0 +1,20 @@
+# Topics (01-공통-인프라.md 7.2). kafka-init creates every topic listed here; auto-creation is off.
+# One topic per line on purpose: create-topics.sh reads these flow-style entries without a YAML library.
+# retention: d = days, "-" = keep (compacted topics). Local single broker: replication 1.
+- {name: broker.quote, partitions: 6, cleanup: delete, retention: 1d}
+- {name: market.quote, partitions: 6, cleanup: delete, retention: 1d}
+- {name: broker.execution, partitions: 3, cleanup: delete, retention: 30d}
+- {name: broker.execution.backfill, partitions: 3, cleanup: delete, retention: 7d}
+# 결정 B4: virtual account resets (key = the account that ended). account-server moves its copy to the new account.
+- {name: broker.account, partitions: 3, cleanup: delete, retention: 30d}
+- {name: broker.health, partitions: 1, cleanup: compact, retention: "-"}
+- {name: trade.order-event, partitions: 3, cleanup: delete, retention: 30d}
+- {name: risk.alert, partitions: 1, cleanup: delete, retention: 30d}
+- {name: risk.kill-switch, partitions: 1, cleanup: compact, retention: "-"}
+- {name: instrument.updated, partitions: 3, cleanup: compact, retention: "-"}
+- {name: admin.audit, partitions: 1, cleanup: delete, retention: 30d}
+- {name: corporate-action.schedule, partitions: 1, cleanup: delete, retention: 30d}
+- {name: corporate-action.applied, partitions: 1, cleanup: delete, retention: 30d}
+- {name: auth.security, partitions: 1, cleanup: delete, retention: 30d}
+- {name: auth.user, partitions: 1, cleanup: delete, retention: 30d}
+- {name: data.alert, partitions: 1, cleanup: delete, retention: 7d}

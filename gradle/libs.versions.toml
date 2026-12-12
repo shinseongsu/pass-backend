@@ -1,0 +1,41 @@
+# Versions follow docs/architecture/00-기술-버전.md (the only place version numbers are chosen).
+[versions]
+java = "25"
+kotlin = "2.4.21"
+spring-boot = "4.2.0"
+# Spring Cloud 2026.0.0 = Gateway 5.1.0, built against Spring Boot 4.2.0 (00-기술-버전.md).
+spring-cloud = "2026.0.0"
+archunit = "1.5.1"
+dotenv = "3.2.0"
+# QueryDSL OpenFeign fork. 7.8 because querydsl-ksp-codegen has no 7.8.2; keep the whole family on one version.
+querydsl = "7.8"
+# KSP2 is versioned on its own line (2.3.x), not per Kotlin release.
+ksp = "2.3.15"
+# Argon2id password hashing and Ed25519 public-key derivation in auth-server. Not managed by the Boot BOM.
+bouncycastle = "1.87"
+# Temporal Java SDK (00-기술-버전.md). The plain SDK, not the Spring Boot starter: the worker is wired by hand so a
+# missing Temporal server never stops the instrument server from starting.
+temporal = "1.41.1"
+# Minimum versions for Kafka's compression libraries (보안 점검 S-14). kafka-clients 4.4.0 (Boot BOM) brings older ones.
+lz4-java = "1.11.4"
+snappy-java = "1.1.10.9"
+
+[libraries]
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-cloud-dependencies = { module = "org.springframework.cloud:spring-cloud-dependencies", version.ref = "spring-cloud" }
+dotenv-java = { module = "io.github.cdimascio:dotenv-java", version.ref = "dotenv" }
+querydsl-jpa = { module = "io.github.openfeign.querydsl:querydsl-jpa", version.ref = "querydsl" }
+querydsl-ksp-codegen = { module = "io.github.openfeign.querydsl:querydsl-ksp-codegen", version.ref = "querydsl" }
+bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+temporal-sdk = { module = "io.temporal:temporal-sdk", version.ref = "temporal" }
+temporal-testing = { module = "io.temporal:temporal-testing", version.ref = "temporal" }
+lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
+snappy-java = { module = "org.xerial.snappy:snappy-java", version.ref = "snappy-java" }
+archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+
+# Gradle plugins used by build-logic.
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+kotlin-allopen = { module = "org.jetbrains.kotlin:kotlin-allopen", version.ref = "kotlin" }
+kotlin-noarg = { module = "org.jetbrains.kotlin:kotlin-noarg", version.ref = "kotlin" }
+ksp-gradle-plugin = { module = "com.google.devtools.ksp:symbol-processing-gradle-plugin", version.ref = "ksp" }
+spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }

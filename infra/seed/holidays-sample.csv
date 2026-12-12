@@ -1,0 +1,11 @@
+# 휴장일 파일 형식 (03-조회-계좌-종목.md 13-2). 이 파일은 형식 예시라 실제 날짜를 넣지 않았다.
+# 적재: pnpm instrument:command import-holidays --file=/absolute/path/holidays.csv
+# - market: DOMESTIC(KRX, 한국 날짜) 또는 US(NYSE·NASDAQ, 뉴욕 날짜)
+# - date: YYYY-MM-DD (그 시장의 현지 날짜)
+# - status: CLOSED(휴장), EARLY_CLOSE(미국 단축 거래일, 정규장이 일찍 끝남), OPEN(잘못 넣은 날을 평일로 되돌림)
+# - note: 사람이 읽을 메모 (저장하지 않음)
+# 한 줄이라도 틀리면 아무것도 넣지 않는다. 같은 파일을 다시 넣어도 결과가 같다.
+# 거래소가 발표한 휴장일 목록을 보고 아래처럼 적는다:
+#   DOMESTIC,YYYY-MM-DD,CLOSED,설날
+#   US,YYYY-MM-DD,EARLY_CLOSE,추수감사절 다음 날
+market,date,status,note

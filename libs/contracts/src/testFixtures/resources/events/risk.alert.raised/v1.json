@@ -1,0 +1,5 @@
+{"eventId": "01a2a0e5-5c1d-7a10-8a3b-1c2d3e4f5a6b", "eventType": "risk.alert.raised", "schemaVersion": 1,
+ "aggregateId": "GLOBAL", "aggregateVersion": 0, "occurredAt": "2026-12-09T01:00:00.123456Z",
+ "producer": "risk-server", "environment": null, "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3c",
+ "payload": {"alertType": "KILL_SWITCH_CHANGED", "severity": "CRITICAL", "accountId": null, "scope": "GLOBAL",
+  "message": "긴급 정지가 켜졌습니다", "metrics": {"version": "2"}, "killSwitchTurnedOn": true}}

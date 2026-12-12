@@ -1,0 +1,52 @@
+# Jaeger v2 (결정 C2, 2026-12-10): traces kept 3 days in Badger on the volume `jaeger-data`, not in memory, so they survive
+# a restart. Keys follow the official example cmd/jaeger/config-badger.yaml (v2.23.0). Only OTLP comes in (01 11.2).
+# The volume is mounted at /tmp: the image's /tmp is world-writable and a new named volume copies that, so the non-root
+# jaeger user (10001) can write without a separate chown step.
+service:
+  extensions: [jaeger_storage, jaeger_query, healthcheckv2]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [jaeger_storage_exporter]
+  telemetry:
+    logs:
+      level: info
+
+extensions:
+  healthcheckv2:
+    use_v2: true
+    http:
+      endpoint: 0.0.0.0:13133
+
+  jaeger_query:
+    storage:
+      traces: pass_badger
+    http:
+      endpoint: 0.0.0.0:16686
+
+  jaeger_storage:
+    backends:
+      pass_badger:
+        badger:
+          directories:
+            keys: /tmp/badger/keys
+            values: /tmp/badger/values
+          ephemeral: false
+          ttl:
+            spans: 72h
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: pass_badger

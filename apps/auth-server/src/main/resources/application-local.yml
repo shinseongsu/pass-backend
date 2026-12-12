@@ -1,0 +1,26 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+# The token signing key is generated into backend/.pass/ (git-ignored) when PASS_AUTH_TOKEN_SIGNING_KEY is not set.
+spring:
+  # Flyway with its own account (결정 C4): the server's `auth_app` reads and writes rows only.
+  flyway:
+    user: auth_migrator
+    password: ${PASS_DB_AUTH_MIGRATOR_PASSWORD:local-auth-migrator-pass}
+  datasource:
+    password: ${PASS_DB_AUTH_PASSWORD:local-auth-pass}
+  data:
+    redis:
+      password: ${PASS_REDIS_AUTH_PASSWORD:local-redis-auth}
+  mail:
+    # Mailpit: catches every mail at http://127.0.0.1:8025, nothing leaves the machine.
+    host: ${PASS_MAIL_SMTP_HOST:127.0.0.1}
+    port: ${PASS_MAIL_SMTP_PORT:1025}
+pass:
+  auth:
+    # 로컬: Mailpit으로 받는 시험 주소만 (`.env`에 PASS_AUTH_SIGNUP_ALLOWED_EMAILS를 넣으면 그 값만 씀).
+    signup:
+      allowed-emails: ${PASS_AUTH_SIGNUP_ALLOWED_EMAILS:@example.com,@pass.local}
+    web-base-url: ${PASS_WEB_BASE_URL:http://localhost:3000}
+    cookie:
+      secure: false
+    mail:
+      from: ${PASS_MAIL_FROM:pass <no-reply@pass.local>}

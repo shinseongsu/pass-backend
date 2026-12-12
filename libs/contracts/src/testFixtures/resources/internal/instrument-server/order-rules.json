@@ -1,0 +1,20 @@
+{
+  "exchange": "KRX",
+  "symbol": "005930",
+  "market": "DOMESTIC",
+  "type": "STOCK",
+  "currency": "KRW",
+  "listed": true,
+  "tradingHalted": false,
+  "tickBands": [
+    { "from": "0", "to": "2000", "tick": "1" },
+    { "from": "2000", "to": "5000", "tick": "5" },
+    { "from": "5000", "to": "20000", "tick": "10" },
+    { "from": "20000", "to": "50000", "tick": "50" },
+    { "from": "50000", "to": "200000", "tick": "100" },
+    { "from": "200000", "to": "500000", "tick": "500" },
+    { "from": "500000", "to": null, "tick": "1000" }
+  ],
+  "warning": false,
+  "cautions": []
+}

@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: broker-bithumb-server
+server:
+  address: 127.0.0.1
+  port: 8097
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  # Public quotes need no key, so this server reads nothing from backend/.env (06 6-14).
+  internal-api:
+    allowed-callers:
+      - pattern: /internal/v1/broker/health
+        callers: ["*"]
+      - pattern: /internal/v1/broker/quotes/**
+        callers: [market-server]
+      - pattern: /internal/v1/broker/orderbooks/**
+        callers: [market-server]

@@ -1,0 +1,140 @@
+spring:
+  application:
+    name: auth-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/auth
+    username: auth_app
+    password: ${PASS_DB_AUTH_PASSWORD:}
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      username: auth
+      password: ${PASS_REDIS_AUTH_PASSWORD:}
+      timeout: 2s
+  mail:
+    host: ${PASS_MAIL_SMTP_HOST:}
+    port: ${PASS_MAIL_SMTP_PORT:587}
+    username: ${PASS_MAIL_SMTP_USERNAME:}
+    password: ${PASS_MAIL_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+server:
+  address: 127.0.0.1
+  port: 8081
+  error:
+    include-message: never
+    include-stacktrace: never
+management:
+  health:
+    # A mail server that is down must not mark auth-server unhealthy; mails are retried and can be re-requested.
+    mail:
+      enabled: false
+pass:
+  # outbox 14일·processed_event 35일 지난 줄을 매일 04:40(서울) 1,000줄씩 지움 (01 4.4, 아키텍처 J-4, support-kafka EventTableCleanup).
+  kafka:
+    cleanup:
+      tables: [outbox]
+  env:
+    # Only these names are read from backend/.env (01-공통-인프라.md 부록 C).
+    allowed:
+      - PASS_AUTH_TOKEN_SIGNING_KEY
+      - PASS_AUTH_TOKEN_KEY_ID
+      - PASS_AUTH_TOKEN_PREVIOUS_PUBLIC_KEY
+      - PASS_AUTH_TOKEN_PREVIOUS_KEY_ID
+      - PASS_AUTH_TOTP_KEY
+      - PASS_DB_AUTH_PASSWORD
+      - PASS_DB_AUTH_MIGRATOR_PASSWORD
+      - PASS_REDIS_AUTH_PASSWORD
+      - PASS_MAIL_SMTP_HOST
+      - PASS_MAIL_SMTP_PORT
+      - PASS_MAIL_SMTP_USERNAME
+      - PASS_MAIL_SMTP_PASSWORD
+      - PASS_MAIL_FROM
+      - PASS_WEB_BASE_URL
+      - PASS_AUTH_KAKAO_CLIENT_ID
+      - PASS_AUTH_KAKAO_CLIENT_SECRET
+      - PASS_AUTH_GOOGLE_CLIENT_ID
+      - PASS_AUTH_GOOGLE_CLIENT_SECRET
+      - PASS_AUTH_NAVER_CLIENT_ID
+      - PASS_AUTH_NAVER_CLIENT_SECRET
+      - PASS_AUTH_APPLE_SERVICE_ID
+      - PASS_AUTH_APPLE_TEAM_ID
+      - PASS_AUTH_APPLE_KEY_ID
+      - PASS_AUTH_APPLE_PRIVATE_KEY
+      - PASS_AUTH_SIGNUP_ALLOWED_EMAILS
+  auth:
+    # 초대한 사용자만 가입 (결정 B1, 2026-12-10): 메일 주소 또는 `@도메인`, 쉼표로 여럿. 비어 있으면 아무도 새로 가입 못 함.
+    # 이미 있는 계정의 로그인은 막지 않는다. 메일 가입·소셜 첫 가입 모두 (소셜은 제공자가 확인한 메일만).
+    signup:
+      allowed-emails: ${PASS_AUTH_SIGNUP_ALLOWED_EMAILS:}
+    totp-key: ${PASS_AUTH_TOTP_KEY:}
+    web-base-url: ${PASS_WEB_BASE_URL:}
+    token:
+      signing-key: ${PASS_AUTH_TOKEN_SIGNING_KEY:}
+      key-id: ${PASS_AUTH_TOKEN_KEY_ID:}
+      previous-public-key: ${PASS_AUTH_TOKEN_PREVIOUS_PUBLIC_KEY:}
+      previous-key-id: ${PASS_AUTH_TOKEN_PREVIOUS_KEY_ID:}
+    cookie:
+      secure: true
+    mail:
+      from: ${PASS_MAIL_FROM:}
+    # Documents shown at sign-up (09 4.1). A new version asks users to agree again; old rows stay.
+    terms:
+      - { code: SERVICE, version: "2026-12-08", title: "서비스 이용약관", required: true }
+      - { code: PRIVACY, version: "2026-12-08", title: "개인정보 수집·이용 동의", required: true }
+      - { code: MARKETING, version: "2026-12-08", title: "이벤트·혜택 알림 받기", required: false }
+    # Social login (09 6.1). Endpoints are the providers' published OpenID Connect discovery values (2026-12-08).
+    # A provider without a client ID is off and its button is hidden.
+    oauth:
+      providers:
+        kakao:
+          client-id: ${PASS_AUTH_KAKAO_CLIENT_ID:}
+          client-secret: ${PASS_AUTH_KAKAO_CLIENT_SECRET:}
+          issuers: [https://kauth.kakao.com]
+          authorization-uri: https://kauth.kakao.com/oauth/authorize
+          token-uri: https://kauth.kakao.com/oauth/token
+          jwks-uri: https://kauth.kakao.com/.well-known/jwks.json
+          scope: openid
+        google:
+          client-id: ${PASS_AUTH_GOOGLE_CLIENT_ID:}
+          client-secret: ${PASS_AUTH_GOOGLE_CLIENT_SECRET:}
+          issuers: [https://accounts.google.com, accounts.google.com]
+          authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
+          token-uri: https://oauth2.googleapis.com/token
+          jwks-uri: https://www.googleapis.com/oauth2/v3/certs
+          scope: openid email profile
+        naver:
+          client-id: ${PASS_AUTH_NAVER_CLIENT_ID:}
+          client-secret: ${PASS_AUTH_NAVER_CLIENT_SECRET:}
+          issuers: [https://nid.naver.com]
+          authorization-uri: https://nid.naver.com/oauth2/authorize
+          token-uri: https://nid.naver.com/oauth2/token
+          jwks-uri: https://nid.naver.com/oauth2/jwks
+          scope: openid profile
+        apple:
+          client-id: ${PASS_AUTH_APPLE_SERVICE_ID:}
+          issuers: [https://appleid.apple.com]
+          authorization-uri: https://appleid.apple.com/auth/authorize
+          token-uri: https://appleid.apple.com/auth/token
+          jwks-uri: https://appleid.apple.com/auth/keys
+          scope: name email
+          # Apple's discovery lists no PKCE method; state + nonce protect the flow.
+          pkce: false
+          response-mode: form_post
+          apple:
+            team-id: ${PASS_AUTH_APPLE_TEAM_ID:}
+            key-id: ${PASS_AUTH_APPLE_KEY_ID:}
+            private-key: ${PASS_AUTH_APPLE_PRIVATE_KEY:}
+  internal-api:
+    # Customer API only through the gateway; the key list only for the gateway (02 6.2).
+    protected-path-prefixes: [/internal/, /api/, /admin/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+      - pattern: /admin/v1/auth/**
+        callers: [gateway]
+      - pattern: /internal/v1/auth/jwks
+        callers: [gateway]

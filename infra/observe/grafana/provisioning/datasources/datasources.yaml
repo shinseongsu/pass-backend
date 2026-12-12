@@ -1,0 +1,14 @@
+# Grafana data sources (08 11.3). ClickHouse and Elasticsearch come with stages 13~15.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: pass-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+  - name: Jaeger
+    uid: pass-jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686

@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: broker-fake-server
+server:
+  address: 127.0.0.1
+  port: 8099
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # The fake broker never needs real credentials.
+    enabled: false
+  fake:
+    # Rows per balance page. Small on purpose so continuation paging is exercised.
+    page-size: 20

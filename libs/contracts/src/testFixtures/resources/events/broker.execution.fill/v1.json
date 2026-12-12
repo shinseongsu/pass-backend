@@ -1,0 +1,10 @@
+{"eventId": "01a2a0e2-5c1d-7a10-8a3b-1c2d3e4f5a6b", "eventType": "broker.execution.fill", "schemaVersion": 1,
+ "aggregateId": "01a2a0e1-0000-7000-8000-000000000001", "aggregateVersion": 2, "occurredAt": "2026-12-09T01:00:01.123456Z",
+ "producer": "broker-virtual-server", "environment": "kr-virtual", "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3c",
+ "payload": {"broker": "VIRTUAL", "accountId": "01a2a0e0-0000-7000-8000-00000000a001", "market": "DOMESTIC", "exchange": "KRX",
+  "brokerOrderKey": "01a2a0e1-0000-7000-8000-000000000001", "clientOrderId": "01a2a0e1-0000-7000-8000-0000000000c1",
+  "orderId": "01a2a0e1-0000-7000-8000-000000000001", "origin": "OURS", "noticeType": "FILL",
+  "executionNo": "01a2a0e1-0000-7000-8000-000000000001:1", "symbol": "005930", "side": "BUY",
+  "orderQuantity": "10", "fillQuantity": "10", "fillPrice": "70000", "cumulativeFilledQuantity": "10", "currency": "KRW",
+  "filledAt": "2026-12-09T01:00:01Z", "receivedAt": "2026-12-09T01:00:01.100Z", "source": "VIRTUAL", "fee": "0", "tax": "0", "reason": null,
+  "userId": "01a2a0e0-0000-7000-8000-0000000000b1"}}

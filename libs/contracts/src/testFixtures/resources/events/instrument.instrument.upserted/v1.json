@@ -1,0 +1,6 @@
+{"eventId": "01a25411-eb41-7888-8861-da77d3246ae6", "eventType": "instrument.instrument.upserted", "schemaVersion": 1,
+ "aggregateId": "INSTRUMENT:NYSE:KO", "aggregateVersion": 0, "occurredAt": "2026-12-08T05:13:10.209532Z",
+ "producer": "instrument-server", "environment": null, "traceId": "0ac737ca0991037cad1faaba232fdf86",
+ "payload": {"instrumentId": 1009, "market": "OVERSEAS", "exchange": "NYSE", "symbol": "KO", "stdCode": null, "nameKo": "코카콜라",
+  "nameEn": "Coca-Cola", "type": "STOCK", "currency": "USD", "buyUnitQty": "1", "sellUnitQty": "1", "listed": true,
+  "tradingHalted": false, "delistedOn": null, "warning": false, "cautions": []}}

@@ -1,0 +1,8 @@
+user default off
+user gateway on >${PASS_REDIS_GATEWAY_PASSWORD} ~gw:* %R~auth:session:* %R~auth:op-session:* %R~auth:revoked:* +@all -@dangerous
+user auth on >${PASS_REDIS_AUTH_PASSWORD} ~auth:* +@all -@dangerous
+user account on >${PASS_REDIS_ACCOUNT_PASSWORD} ~account:* %R~market:quote:* +@all -@dangerous
+user market on >${PASS_REDIS_MARKET_PASSWORD} ~market:* +@all -@dangerous
+user instrument on >${PASS_REDIS_INSTRUMENT_PASSWORD} ~instrument:* +@all -@dangerous
+user insight on >${PASS_REDIS_INSIGHT_PASSWORD} ~insight:* +@all -@dangerous
+user risk on >${PASS_REDIS_RISK_PASSWORD} %R~market:quote:* +@read -@dangerous

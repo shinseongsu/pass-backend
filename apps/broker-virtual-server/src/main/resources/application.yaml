@@ -1,0 +1,96 @@
+spring:
+  application:
+    name: broker-virtual-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/broker_virtual
+    username: broker_virtual_app
+    password: ${PASS_DB_BROKER_VIRTUAL_PASSWORD:}
+  kafka:
+    # Shared client defaults come from support-kafka `KafkaDefaults` (01 7.1, R-11); only differences here.
+    consumer:
+      max-poll-records: 200
+server:
+  address: 127.0.0.1
+  port: 8094
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  # outbox 14일·processed_event 35일 지난 줄을 매일 04:40(서울) 1,000줄씩 지움 (01 4.4, 아키텍처 J-4, support-kafka EventTableCleanup).
+  kafka:
+    cleanup:
+      tables: [outbox, processed_event]
+  env:
+    allowed:
+      - PASS_DB_BROKER_VIRTUAL_PASSWORD
+      - PASS_DB_BROKER_VIRTUAL_MIGRATOR_PASSWORD
+  broker-virtual:
+    # ── 계좌 규칙 (사용자 결정 2026-12-10 B3·B5·B6, 09 14장). Settings, not constants in code. ──
+    # provisional=false: the screen no longer labels the terms "임시값" (B3). Fees are shown as "추정" by the screen.
+    provisional: false
+    opening-cash:
+      DOMESTIC: "10000000"   # KRW 1,000만 원 (B3 확정)
+      OVERSEAS: "10000"      # USD 1만 달러 (B3 확정)
+      CRYPTO: "10000000"     # 코인 계좌 KRW 1,000만 원 (19-d C-1, 국내와 같음)
+    # Rates as fractions (0.00015 = 0.015%), `fees.<시장>.<유형>` (B5). 유형 = instrument 주문 규칙의 type, trade가 주문에 실어 보낸다.
+    # 유형을 모르는 주문(조회 실패, B5 전 주문)과 표에 없는 유형은 그 시장의 기본 유형(STOCK, 코인 CRYPTO) 요율을 낸다.
+    #  - 국내: 수수료 0.0140527%, 매도세 0.20%. ETF·ETN은 매도세 없음(KIS 모의 규정 "-", 결정 B5). 수수료는 주식과 같게 둔다
+    #    (KIS 모의 ETF 0.0146527%는 채택하지 않음, 결정 B5 1차 값).
+    #  - 미국: 수수료 0.2%, 매도 때 SEC 수수료 0.00206%를 sell-tax-rate 자리에 둔다(ETF도 같음). 해외 양도소득세·배당세는 반영 안 함.
+    fees:
+      DOMESTIC:
+        STOCK: { commission-rate: "0.000140527", sell-tax-rate: "0.002" }
+        ETF: { commission-rate: "0.000140527", sell-tax-rate: "0" }
+        ETN: { commission-rate: "0.000140527", sell-tax-rate: "0" }
+      OVERSEAS:
+        STOCK: { commission-rate: "0.002", sell-tax-rate: "0.0000206" }
+      # 코인 (C-5): 사고팔 때 모두 0.05%(업비트 원화 마켓), 세금 없음(C-12: 과세 2029-01-01 시행 예정이라 계산 안 함). 원 미만 8자리까지.
+      CRYPTO:
+        CRYPTO: { commission-rate: "0.0005", sell-tax-rate: "0" }
+    # 결제일: IMMEDIATE = cash moves at the fill (B6: 체결 즉시 반영, D+2 숨김).
+    settlement: IMMEDIATE
+    # ── 결정된 값 (05 6-7 시장가 여유, 20장 시세 나이) ──
+    market-order-buffer-rate: "0.05"
+    quote-max-age: 10s
+    # 출처마다 "본인 잔고·체결 계산에 써도 됨" (사용자 결정 2026-12-09, 04 2-1). Other sources' prices never fill or value.
+    own-account-quote-sources:
+      KIS: true     # 사용자 결정: KIS 시세로 계산한 체결가·평가금액은 계좌 주인 본인 화면에
+      TOSS: false   # 약관: 제3자 제공 금지 (06 6-13)
+      KRX: false    # 약관: 제3자 제공 금지 (03 13-2)
+      UPBIT: true   # 사용자 결정 2026-12-11: 본인 코인 계좌의 체결가·평가에만 (다른 사용자 화면 노출은 market 설정, 계속 꺼짐)
+      BITHUMB: true # 같은 결정. 단 체결에는 쓰지 않는다(fill-sources)
+    # 19-d C-4: coins fill on Upbit prices only; Bithumb values a holding when it is the only price.
+    fill-sources:
+      CRYPTO: [UPBIT]
+    # 19-d: smallest order in the account currency (업비트 원화 마켓 최소 주문 금액 5,000원, docs/krw-market-info).
+    min-order-amount:
+      CRYPTO: "5000"
+    # Fills and new orders only in the regular session (09 8장 1번). application-local.yml turns this off for the fake broker.
+    require-regular-session: true
+  internal-api:
+    protected-path-prefixes: [/internal/]
+    # First matching rule wins; any other /internal path is refused (09 6.2, 06 6장). Orders: trade only.
+    allowed-callers:
+      - pattern: /internal/v1/broker/health
+        callers: ["*"]
+      - pattern: /internal/v1/broker/orders
+        callers: [trade-server]
+      - pattern: /internal/v1/broker/orders/**
+        callers: [trade-server]
+      # 보안 L-27: the non-opening read is for account-server's copy only. Before the /accounts/** rule (first match wins).
+      - pattern: /internal/v1/broker/accounts/existing
+        callers: [account-server]
+      # 결정 B4: only account-server may reset (the screen's POST goes gateway → account → here). Before /accounts/**.
+      - pattern: /internal/v1/broker/accounts/*/reset
+        callers: [account-server]
+      - pattern: /internal/v1/broker/accounts
+        callers: [account-server, trade-server, risk-server]
+      - pattern: /internal/v1/broker/accounts/**
+        callers: [account-server, trade-server, risk-server]
+      - pattern: /internal/v1/broker/admin/**
+        callers: [admin-server]
+    targets:
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 500ms
+        read-timeout: 2s

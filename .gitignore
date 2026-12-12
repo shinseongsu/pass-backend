@@ -74,3 +74,9 @@ venv/
 ._*
 Thumbs.db
 Desktop.ini
+
+### Local-only internal API key (generated when PASS_INTERNAL_API_SECRET is not set) ###
+.pass/
+
+# Local agent settings (personal)
+.claude/settings.local.json

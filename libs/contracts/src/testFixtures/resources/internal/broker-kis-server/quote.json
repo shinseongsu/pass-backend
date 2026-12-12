@@ -1,0 +1,5 @@
+{
+  "environment": "kr-demo", "broker": "KIS", "market": "DOMESTIC", "exchange": null, "symbol": "005930", "currency": "KRW",
+  "price": "71200", "prevClose": "71500", "open": "71400", "high": "71800", "low": "71000", "volume": "123",
+  "fetchedAt": "2026-12-09T01:00:00Z"
+}

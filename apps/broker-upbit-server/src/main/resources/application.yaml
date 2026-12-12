@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: broker-upbit-server
+  kafka:
+    # Shared client defaults come from support-kafka `KafkaDefaults` (01 7.1); only differences here.
+    producer:
+      properties:
+        linger.ms: 5
+server:
+  address: 127.0.0.1
+  port: 8096
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  # Public quotes need no key, so this server reads nothing from backend/.env (06 6-14).
+  broker-upbit:
+    # 19-d: one WebSocket with every KRW pair's ticker → broker.quote (latest per pair every 500 ms). Off in tests.
+    realtime:
+      enabled: true
+      max-codes: 400   # 업비트 원화 마켓 306쌍(2026-12-12 실행 확인). 문서에 연결당 코드 수 제한은 없다
+      codes-every: 10m
+  internal-api:
+    allowed-callers:
+      - pattern: /internal/v1/broker/health
+        callers: ["*"]
+      - pattern: /internal/v1/broker/quotes/**
+        callers: [market-server]
+      - pattern: /internal/v1/broker/orderbooks/**
+        callers: [market-server]
+      # 19-d: the KRW pair list (names, 유의·주의) for instrument's coin instruments.
+      - pattern: /internal/v1/broker/markets/**
+        callers: [instrument-server]

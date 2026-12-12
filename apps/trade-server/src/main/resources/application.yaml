@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: trade-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/trade
+    username: trade_app
+    password: ${PASS_DB_TRADE_PASSWORD:}
+server:
+  address: 127.0.0.1
+  port: 8084
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  # outbox 14일·processed_event 35일 지난 줄을 매일 04:40(서울) 1,000줄씩 지움 (01 4.4, 아키텍처 J-4, support-kafka EventTableCleanup).
+  kafka:
+    cleanup:
+      tables: [outbox, processed_event]
+  env:
+    allowed:
+      - PASS_DB_TRADE_PASSWORD
+      - PASS_DB_TRADE_MIGRATOR_PASSWORD
+  trade:
+    not-sent-retry-delay: 300ms
+    stuck-after: 60s
+    absent-after: 5m
+  internal-api:
+    # /api/** only through the gateway (signed). No internal order entry yet (strategy-server, 11단계).
+    protected-path-prefixes: [/internal/, /api/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+      - pattern: /internal/v1/admin/**
+        callers: [admin-server]
+    targets:
+      # 05 6-2: risk connect 300 ms, whole call 800 ms; broker connect 300 ms, answer 5 s.
+      risk-server:
+        base-url: http://127.0.0.1:8088
+        connect-timeout: 300ms
+        read-timeout: 800ms
+        get-retries: 0
+      # B5: the instrument type of a new order (order rules), for broker-virtual's rates. Short: a slow answer only means
+      # the default rates, never a slower order.
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 300ms
+        read-timeout: 500ms
+        get-retries: 0
+      broker-virtual-server:
+        base-url: http://127.0.0.1:8094
+        connect-timeout: 300ms
+        read-timeout: 5s
+        get-retries: 0
