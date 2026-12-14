@@ -50,5 +50,8 @@ pass:
         callers: [account-server, admin-server]
       - pattern: /internal/v1/broker/quotes/**
         callers: [market-server, instrument-server]
+      # 06 6-6 봉 (18단계 백테스트): market-server picks the source for strategy-server.
+      - pattern: /internal/v1/broker/bars/**
+        callers: [market-server]
       - pattern: /internal/v1/broker/subscriptions
         callers: [market-server]

@@ -25,9 +25,16 @@ object EventTypes {
         add(EventType(QuoteEventTypes.MARKET_QUOTE_UPDATED, 1, QuoteTopics.MARKET_QUOTE, MarketQuotePayload::class.java, versioned = false))
         ExecutionNotice.entries.forEach { add(EventType(it.eventType, 1, ExecutionTopics.EXECUTION, BrokerExecutionPayload::class.java, versioned = true)) }
         add(EventType(AccountEventTypes.RESET, 1, AccountTopics.ACCOUNT, AccountResetPayload::class.java, versioned = true))
+        add(EventType(AccountEventTypes.CORPORATE_ACTION, 1, AccountTopics.ACCOUNT, AccountCorporateActionPayload::class.java, versioned = false))
+        add(EventType(CorporateActionEventTypes.SCHEDULE, 1, CorporateActionTopics.SCHEDULE, CorporateActionSchedulePayload::class.java,
+            versioned = true))
         TradeOrderEventType.entries.forEach { add(EventType(it.eventType, 1, TradeTopics.ORDER_EVENT, TradeOrderPayload::class.java, versioned = true)) }
         add(EventType(RiskEventTypes.KILL_SWITCH_CHANGED, 1, RiskTopics.KILL_SWITCH, KillSwitchPayload::class.java, versioned = true))
         add(EventType(RiskEventTypes.ALERT_RAISED, 1, RiskTopics.ALERT, RiskAlertPayload::class.java, versioned = false))
+        add(EventType(AdminEventTypes.REQUESTED, 1, AdminTopics.AUDIT, AdminAuditPayload::class.java, versioned = true))
+        add(EventType(AdminEventTypes.COMPLETED, 1, AdminTopics.AUDIT, AdminAuditPayload::class.java, versioned = true))
+        add(EventType(DataEventTypes.ALERT_FIRED, 1, DataTopics.ALERT, DataAlertPayload::class.java, versioned = true))
+        add(EventType(DataEventTypes.ALERT_RESOLVED, 1, DataTopics.ALERT, DataAlertPayload::class.java, versioned = true))
     }
 
     private val byKey = all.associateBy { it.eventType to it.schemaVersion }

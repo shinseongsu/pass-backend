@@ -47,7 +47,7 @@ class BrokerContractProducerTests {
     }
     private val mvc = MockMvcBuilders.standaloneSetup(BrokerQueryController(AccountListService(gateway, bindings),
         BalanceQueryService(gateway, bindings, BrokerLog()),
-        QuoteQueryService(gateway, BrokerLog()))).build()
+        QuoteQueryService(gateway, BrokerLog()), com.pass.broker.kis.application.BarQueryService(gateway, BrokerLog()))).build()
 
     private fun fields(node: JsonNode, prefix: String = ""): Set<String> = node.properties().flatMap { (key, value) ->
         val path = "$prefix$key"

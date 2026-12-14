@@ -47,6 +47,12 @@ class OAuthController(
     fun link(@PathVariable provider: String, request: HttpServletRequest) =
         redirect(social.start(provider(provider), OAuthMode.LINK, request.principal(sessions).userId, "/settings"))
 
+    /** T-6: log in again with a linked social account to confirm one action (STRATEGY_ENABLE on one strategy). */
+    @GetMapping("/{provider}/step-up")
+    fun stepUp(@PathVariable provider: String, @RequestParam(required = false) purpose: String?, @RequestParam(required = false) target: String?,
+               @RequestParam(required = false) next: String?, request: HttpServletRequest) =
+        redirect(social.startStepUp(provider(provider), request.principal(sessions), purpose, target, next ?: "/strategies"))
+
     // Apple returns with a form POST (response_mode=form_post); the others with a GET.
     @RequestMapping("/{provider}/callback", method = [RequestMethod.GET, RequestMethod.POST])
     fun callback(
@@ -64,8 +70,13 @@ class OAuthController(
             is SocialOutcome.NeedsSignUp -> redirect("/signup/social?provider=${outcome.provider.key}&next=${encode(outcome.next)}",
                 listOf(cookies.signUp(outcome.pendingKey)))
             is SocialOutcome.Linked -> redirect("/settings?linked=${outcome.provider.key}")
-            is SocialOutcome.Failed -> redirect(
-                if (outcome.mode == OAuthMode.LINK) "/settings?error=${outcome.reason}" else "/login?notice=social-${outcome.reason}")
+            // The one-time token rides in the fragment: never sent to a server or in a Referer, used once within 2 minutes.
+            is SocialOutcome.SteppedUp -> redirect("${outcome.next}#stepUp=${encode(outcome.stepUp.stepUpToken)}&target=${outcome.target}")
+            is SocialOutcome.Failed -> redirect(when (outcome.mode) {
+                OAuthMode.LINK -> "/settings?error=${outcome.reason}"
+                OAuthMode.STEP_UP -> "/strategies?stepUpError=${outcome.reason}"
+                OAuthMode.LOGIN -> "/login?notice=social-${outcome.reason}"
+            })
         }
     }
 

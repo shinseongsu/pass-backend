@@ -1,0 +1,100 @@
+spring:
+  application:
+    name: strategy-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/strategy
+    username: strategy_app
+    password: ${PASS_DB_STRATEGY_PASSWORD:}
+server:
+  address: 127.0.0.1
+  port: 8090
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # Only these names are read from backend/.env (01-공통-인프라.md 부록 C).
+    allowed:
+      - PASS_DB_STRATEGY_PASSWORD
+      - PASS_DB_STRATEGY_MIGRATOR_PASSWORD
+      - PASS_TEMPORAL_ADDRESS
+      - PASS_TEMPORAL_NAMESPACE
+  strategy:
+    # 사용자 결정 E-10: a quote older than this is not judged (3 s).
+    quote-max-age: 3s
+    # 사용자 결정 E-10: more than 5 order signals a minute turns a strategy off; 20 a minute per user (예전 "전체", 07 A7).
+    max-signals-per-strategy-minute: 5
+    max-signals-per-user-minute: 20
+    # 07 A4: strategies per user.
+    max-per-user: 20
+    # RULE strategies judge on closed bars of this size (07 A4-1).
+    bar-size: 1m
+    # Signals without an order answer after a restart are sent again (same clientOrderId) only this soon (07 A6).
+    resend-within: 2m
+    # 정기 매수 (사용자 결정 E-11, 07 A9): Temporal Schedules start a run at 장 시작 + 5분 (국내 09:05, 미국 09:35 현지,
+    # 코인 09:05 서울); the run orders only while the regular session is open (local: off, like risk).
+    regular-buy:
+      require-session: true
+    # 아키텍처 T-1: stock price conditions fire only in the regular session (coins always). Local: off.
+    price-condition:
+      require-session: true
+    temporal:
+      address: ${PASS_TEMPORAL_ADDRESS:127.0.0.1:7233}
+      namespace: ${PASS_TEMPORAL_NAMESPACE:pass}
+      task-queue: strategy-regular-buy
+    # 구독 임대 (04 6.3): sent every 20 s, kept 60 s by market.
+    lease-every: 20s
+    lease-seconds: 60
+    # 사용자 결정 E-6: signals are kept one year.
+    signal-keep: 365d
+    # 백테스트 (07 A15-5): runs inside this server; one open run per user, 30 a day (Seoul date), the newest 30 kept.
+    backtest:
+      max-running: 4
+      max-open-per-user: 1
+      max-per-user-day: 30
+      keep-per-user: 30
+  internal-api:
+    # /api/** only through the gateway (signed); the admin API only from admin-server.
+    protected-path-prefixes: [/internal/, /api/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+      - pattern: /internal/v1/admin/**
+        callers: [admin-server]
+    targets:
+      # 05 6-6 내부 입구: trade answers within risk 0.8 s + broker 5 s; never retried (a second POST could be a second order,
+      # the same clientOrderId makes it the same order anyway).
+      trade-server:
+        base-url: http://127.0.0.1:8084
+        connect-timeout: 300ms
+        read-timeout: 8s
+        get-retries: 0
+      # The owner's current virtual account per environment (signed with the owner's user ID).
+      broker-virtual-server:
+        base-url: http://127.0.0.1:8094
+        connect-timeout: 300ms
+        read-timeout: 2s
+        get-retries: 1
+      market-server:
+        base-url: http://127.0.0.1:8083
+        connect-timeout: 300ms
+        read-timeout: 2s
+        get-retries: 0
+      # 과거 봉 (04 6.3, 07 A15): a year of KIS bars is up to 5 paper calls 1 s apart behind market, so a longer wait.
+      market-bars:
+        server: market-server
+        base-url: http://127.0.0.1:8083
+        connect-timeout: 300ms
+        read-timeout: 30s
+        get-retries: 0
+      # 전략 켜기 재확인 (사용자 결정 2026-12-13): the user's one-time step-up token, used once.
+      auth-server:
+        base-url: http://127.0.0.1:8081
+        connect-timeout: 300ms
+        read-timeout: 2s
+        get-retries: 0
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 300ms
+        read-timeout: 1s
+        get-retries: 1

@@ -17,7 +17,7 @@ enum class Channel { INBOX, SLACK, LOG }
 enum class DeliveryStatus { PENDING, SENT, FAILED, DEAD }
 
 /** 07 B7 템플릿. The text is made by [Messages]; codes are what the screen and logs show. */
-enum class TemplateCode { EXECUTION_FILLED, ORDER_REJECTED, ORDER_UNKNOWN, RISK_ALERT, BROKER_HEALTH, GRAFANA_ALERT }
+enum class TemplateCode { EXECUTION_FILLED, ORDER_REJECTED, ORDER_UNKNOWN, RISK_ALERT, BROKER_HEALTH, GRAFANA_ALERT, CA_DIVIDEND, CA_SPLIT, DATA_ALERT }
 
 /** One message to deliver. [dedupeKey] is stable across redeliveries of the same fact (07 B4). */
 data class OutgoingMessage(

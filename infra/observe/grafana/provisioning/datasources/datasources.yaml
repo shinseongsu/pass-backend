@@ -1,4 +1,4 @@
-# Grafana data sources (08 11.3). ClickHouse and Elasticsearch come with stages 13~15.
+# Grafana data sources (08 11.3). 15단계: ClickHouse (rt·obs, read-only login rt_reader — totals and counts only, no prices).
 apiVersion: 1
 datasources:
   - name: Prometheus
@@ -12,3 +12,14 @@ datasources:
     type: jaeger
     access: proxy
     url: http://jaeger:16686
+  - name: ClickHouse
+    uid: pass-clickhouse
+    type: grafana-clickhouse-datasource
+    jsonData:
+      host: clickhouse
+      port: 8123
+      protocol: http
+      username: rt_reader
+      defaultDatabase: rt
+    secureJsonData:
+      password: $PASS_CLICKHOUSE_READER_PASSWORD

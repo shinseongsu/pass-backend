@@ -99,7 +99,18 @@ data class CheckFacts(
     /** The account snapshot for 11·12번; null = none could be had (account down and nothing recent stored). */
     val account: AccountFacts? = null,
     val symbol: String = "",
+    /** Strategy orders only (`source=strategy:<id>`); null for manual orders. */
+    val strategy: StrategyUsage? = null,
 )
+
+/**
+ * A strategy's own limits (05 6-7 STRATEGY 범위: 1회 금액, 하루 20건, 하루 매수 금액). Settings `pass.risk.strategy-limits`
+ * (임시값, the 6-7 table as it is — 사용자 결정 2026-12-13).
+ */
+data class StrategyLimits(val maxOrderAmountKrw: BigDecimal, val maxDailyOrderCount: Int, val maxDailyBuyAmountKrw: BigDecimal)
+
+/** Today's use of one strategy on this account (`daily_usage` row `STRATEGY:<id>`), with its limits. */
+data class StrategyUsage(val limits: StrategyLimits, val orderCount: Int, val buyAmountKrw: BigDecimal)
 
 /** [sameOrdersInWindow]: this account's orders with the same symbol, side and quantity in the repeat window (13번). */
 data class UsageFacts(val orderCount: Int, val buyAmountKrw: BigDecimal, val sameOrdersInWindow: Int = 0,
@@ -134,11 +145,20 @@ object RiskRules {
         if (order.quantity > facts.limits.maxOrderQty) return Code.ORDER_QTY_EXCEEDED
         if (facts.usage.orderCount + 1 > facts.limits.maxDailyOrderCount) return Code.DAILY_COUNT_EXCEEDED
         if (order.side == Side.BUY && facts.usage.buyAmountKrw + amount > facts.limits.maxDailyBuyAmountKrw) return Code.DAILY_AMOUNT_EXCEEDED
+        // 6-7 STRATEGY 줄: the strategy's own limits, on top of the account's (11단계, 아키텍처 F-8).
+        facts.strategy?.let { strategy -> strategyRefusal(order, strategy, amount)?.let { return it } }
         // 11·12 (buys only: a sell lowers risk, 05 6-7). No fresh snapshot = no buy; sells go on (사용자 결정, account off the order path).
         if (order.side == Side.BUY) accountRefusal(facts, amount)?.let { return it }
         // 13. The same order again and again in a short time looks like a stuck button or a runaway strategy.
         if (facts.usage.sameOrdersInWindow >= facts.limits.abnormalRepeatCount) return Code.ABNORMAL_REPEAT
         return null
+    }
+
+    private fun strategyRefusal(order: OrderFacts, strategy: StrategyUsage, amount: BigDecimal): String? = when {
+        amount > strategy.limits.maxOrderAmountKrw -> Code.STRATEGY_ORDER_AMOUNT_EXCEEDED
+        strategy.orderCount + 1 > strategy.limits.maxDailyOrderCount -> Code.STRATEGY_DAILY_COUNT_EXCEEDED
+        order.side == Side.BUY && strategy.buyAmountKrw + amount > strategy.limits.maxDailyBuyAmountKrw -> Code.STRATEGY_DAILY_AMOUNT_EXCEEDED
+        else -> null
     }
 
     private fun accountRefusal(facts: CheckFacts, amount: BigDecimal): String? {
@@ -214,6 +234,9 @@ object RiskRules {
         Code.SNAPSHOT_STALE -> "계좌 정보를 확인할 수 없어 지금은 매수할 수 없습니다. 매도는 할 수 있습니다."
         Code.ABNORMAL_REPEAT -> "같은 주문이 짧은 시간에 너무 많이 반복되었습니다. 잠시 뒤 다시 시도해 주세요."
         Code.ORDER_AMOUNT_TOO_SMALL -> "최소 주문 금액보다 작습니다."
+        Code.STRATEGY_ORDER_AMOUNT_EXCEEDED -> "이 전략이 한 번에 주문할 수 있는 금액을 넘었습니다."
+        Code.STRATEGY_DAILY_COUNT_EXCEEDED -> "이 전략이 오늘 주문할 수 있는 횟수를 넘었습니다."
+        Code.STRATEGY_DAILY_AMOUNT_EXCEEDED -> "이 전략이 오늘 매수할 수 있는 금액을 넘었습니다."
         else -> "주문 전 검사에서 거부되었습니다."
     }
 }

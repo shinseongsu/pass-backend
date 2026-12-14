@@ -1,0 +1,14 @@
+{
+  "clientOrderId": "co-0193a1f2-7c00-7000-8000-000000000011",
+  "accountId": "0193a1f2-7c00-7000-8000-000000000101",
+  "environment": "kr-virtual",
+  "symbol": "005930",
+  "exchangeCode": "KRX",
+  "side": "BUY",
+  "orderType": "MARKET",
+  "quantity": "2",
+  "price": null,
+  "currency": "KRW",
+  "amount": null,
+  "source": "strategy:0193a1f2-7c00-7000-8000-000000000011"
+}

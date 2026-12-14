@@ -1,0 +1,8 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  # Flyway with its own account (결정 C4): the server's `admin_app` reads and writes rows only.
+  flyway:
+    user: admin_migrator
+    password: ${PASS_DB_ADMIN_MIGRATOR_PASSWORD:local-admin-migrator-pass}
+  datasource:
+    password: ${PASS_DB_ADMIN_PASSWORD:local-admin-pass}

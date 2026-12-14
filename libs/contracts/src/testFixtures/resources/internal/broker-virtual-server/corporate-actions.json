@@ -1,0 +1,4 @@
+{"entries": [{"actionId": "01a2b0e0-0000-7000-8000-0000000ca002", "actionType": "SPLIT", "status": "ADJUSTED", "symbol": "005930",
+  "exchange": "KRX", "currency": "KRW", "quantityBefore": "7", "quantityAfter": "350", "cashPerShare": null, "grossAmount": null,
+  "taxAmount": null, "netAmount": null, "fractionCash": "0", "averagePriceAfter": "1400", "payDate": null,
+  "createdAt": "2026-12-13T15:00:00.123456Z", "paidAt": null}]}

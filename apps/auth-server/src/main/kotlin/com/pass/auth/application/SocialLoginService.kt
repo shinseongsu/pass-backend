@@ -26,6 +26,8 @@ sealed interface SocialOutcome {
     /** First login with this provider account: the browser gets [pendingKey] as a cookie and agrees to the terms. */
     data class NeedsSignUp(val pendingKey: String, val provider: SocialProvider, val next: String) : SocialOutcome
     data class Linked(val provider: SocialProvider) : SocialOutcome
+    /** T-6: the user logged in again with a linked social account; [stepUp] is the one-time token for [target]. */
+    data class SteppedUp(val stepUp: IssuedStepUp, val target: String, val next: String) : SocialOutcome
     /** [reason] is a short code the screen turns into a message (never provider error text). */
     data class Failed(val reason: String, val mode: OAuthMode) : SocialOutcome
 }
@@ -42,6 +44,7 @@ class SocialLoginService(
     private val signUp: SocialSignUpService,
     private val login: SocialSessionOpener,
     private val settings: AuthSettings,
+    private val stepUps: StepUpService,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
@@ -58,6 +61,32 @@ class SocialLoginService(
         return signIn.authorizationUrl(provider, AuthorizationRequest(state, nonce, verifier?.let(::challenge), redirectUri(provider)))
     }
 
+    /**
+     * T-6 (사용자 결정 2026-12-13): a social account without a password confirms a risky action by logging in again with
+     * a provider linked to it. The token is for [principal]'s session, [purpose] and [target], like the password one.
+     */
+    fun startStepUp(provider: SocialProvider, principal: Principal, purpose: String?, target: String?, next: String?): String {
+        stepUps.check(purpose, target)
+        if (identities.ofUser(principal.userId).none { it.provider == provider }) {
+            throw AuthFailure.badRequest("PROVIDER_NOT_LINKED", "이 계정에 연결된 로그인 방법이 아닙니다.")
+        }
+        if (provider !in signIn.enabled()) throw AuthFailure(404, "PROVIDER_DISABLED", "지금은 이 방법으로 로그인할 수 없습니다.")
+        val state = OpaqueToken.generate()
+        val nonce = OpaqueToken.generate()
+        val verifier = if (signIn.usesPkce(provider)) OpaqueToken.generate(48) else null
+        states.saveState(OpaqueToken.hash(state), OAuthState(provider, OAuthMode.STEP_UP, verifier, nonce, principal.userId, safeNext(next),
+            principal.sessionId, purpose, target), STATE_TTL)
+        AuthLog.event("auth.oauth.started", "ok", fields = arrayOf("provider" to provider.key, "mode" to OAuthMode.STEP_UP.name))
+        return signIn.authorizationUrl(provider, AuthorizationRequest(state, nonce, verifier?.let(::challenge), redirectUri(provider)))
+    }
+
+    private fun steppedUp(profile: SocialProfile, started: OAuthState): SocialOutcome {
+        val identity = identities.find(profile.provider, profile.subject)
+        if (identity == null || identity.userId != started.userId) return failed(profile.provider, OAuthMode.STEP_UP, "other-account")
+        val issued = stepUps.grant(identity.userId, started.sessionId!!, started.purpose!!, started.target!!, profile.provider.key)
+        return SocialOutcome.SteppedUp(issued, started.target, started.next)
+    }
+
     fun callback(provider: SocialProvider, code: String?, state: String?, error: String?, appleUser: String?,
                  deviceKey: String?, client: ClientNetwork): SocialOutcome {
         val started = state?.takeIf { it.length <= MAX_PARAM }?.let { states.takeState(OpaqueToken.hash(it)) }
@@ -69,8 +98,11 @@ class SocialLoginService(
             AuthLog.event("auth.oauth.failed", "rejected", Level.WARN, "provider" to provider.key, "errorClass" to failure.javaClass.simpleName)
             return SocialOutcome.Failed("provider", started.mode)
         }
-        return if (started.mode == OAuthMode.LINK) link(profile, started.userId ?: return failed(provider, started.mode, "state"))
-        else transactions.execute { loginOrPending(profile, started, deviceKey, client) }!!
+        return when (started.mode) {
+            OAuthMode.LINK -> link(profile, started.userId ?: return failed(provider, started.mode, "state"))
+            OAuthMode.STEP_UP -> steppedUp(profile, started)
+            OAuthMode.LOGIN -> transactions.execute { loginOrPending(profile, started, deviceKey, client) }!!
+        }
     }
 
     private fun loginOrPending(profile: SocialProfile, started: OAuthState, deviceKey: String?, client: ClientNetwork): SocialOutcome {

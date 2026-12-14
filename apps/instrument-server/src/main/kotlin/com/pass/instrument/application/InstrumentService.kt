@@ -101,6 +101,17 @@ class InstrumentService(
     @Transactional(readOnly = true)
     fun cryptoPairs(): List<InstrumentPayload> = store.listed(Exchange.UPBIT.name).map { it.payload() }
 
+    /**
+     * 17단계: listed stocks, ETFs and ETNs of one market (DOMESTIC or OVERSEAS) for insight-server's filing collection
+     * (07 C4: the instrument list is the collection target). Coins are never listed here.
+     */
+    @Transactional(readOnly = true)
+    fun listedIn(market: String): List<InstrumentPayload> {
+        val exchanges = Exchange.entries.filter { it.market == market.trim().uppercase() && it != Exchange.UPBIT }
+        if (exchanges.isEmpty()) throw ReferenceFailure(400, "MARKET_INVALID", "시장은 DOMESTIC, OVERSEAS입니다.")
+        return exchanges.flatMap { store.listed(it.name) }.map { it.payload() }
+    }
+
     private fun Instrument.hit() = SearchHit(instrumentId, market, exchange, symbol, nameKo, nameEn, instrumentType, listed)
 
     private fun notFound() = ReferenceFailure(404, "INSTRUMENT_NOT_FOUND", "종목을 찾을 수 없습니다.")

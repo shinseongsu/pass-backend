@@ -11,6 +11,8 @@ import java.net.http.HttpResponse
 class SignedClient(private val port: Int, private val key: ByteArray, private val caller: String = "gateway") {
     private val http = HttpClient.newHttpClient()
     val cookies = mutableMapOf<String, String>()
+    /** The signed `X-Pass-User-Id` (server-to-server calls made for a user); null for the gateway's login paths. */
+    var user: String? = null
 
     fun get(path: String, signed: Boolean = true) = send("GET", path, "", signed)
 
@@ -29,7 +31,8 @@ class SignedClient(private val port: Int, private val key: ByteArray, private va
         if (signed) {
             val now = System.currentTimeMillis() / 1000
             builder.header(InternalHeaders.CALLER, caller).header(InternalHeaders.TIMESTAMP, now.toString())
-                .header(InternalHeaders.SIGNATURE, InternalSignature.sign(key, caller, now, method, path, body, null))
+                .header(InternalHeaders.SIGNATURE, InternalSignature.sign(key, caller, now, method, path, body, user))
+            user?.let { builder.header(InternalHeaders.USER_ID, it) }
         }
         val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString())
         response.headers().allValues("set-cookie").forEach { header ->

@@ -1,0 +1,110 @@
+# data (14단계, 08 9장·6장): Airflow (LocalExecutor, one scheduler) starts dbt and the Iceberg upkeep; Superset shows
+# gold only and starts only on request. Metadata lives in the lake PostgreSQL (databases airflow, superset), not in the
+# servers' MySQL. Needs the lake profile running. `pnpm infra:data` (Airflow), `pnpm infra:data superset`.
+# Ports on 127.0.0.1 only. Limits: Airflow 1.5GB, Superset 768MB.
+x-airflow: &airflow
+  build: ../../data/airflow
+  image: pass-airflow:3.4.0-dbt1.12.8
+  profiles: [data]
+  env_file: ../compose.local.env   # run.sh keeps three values (DB, admin, JWT) and drops the rest
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__PARALLELISM: "2"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Seoul
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: admin:admin
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+    AIRFLOW__API__WORKERS: "1"
+    AIRFLOW__API__BASE_URL: http://127.0.0.1:18083
+    AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "True"
+    DBT_TARGET_PATH: /tmp/dbt-target
+    DBT_LOG_PATH: /tmp/dbt-logs
+  volumes:
+    - ../../data/airflow/dags:/opt/airflow/dags:ro
+    - ../../data/dbt/pass_lakehouse:/opt/pass/dbt:ro
+    - airflow-logs:/opt/airflow/logs
+  depends_on:
+    polaris-db: { condition: service_healthy }
+
+services:
+  lake-meta-init:
+    image: postgres:19.0-alpine
+    profiles: [data]
+    env_file: ../compose.local.env
+    entrypoint: ["/bin/sh", "/etc/pass-data/meta-db-init.sh"]
+    volumes:
+      - ./meta-db-init.sh:/etc/pass-data/meta-db-init.sh:ro
+    depends_on:
+      polaris-db: { condition: service_healthy }
+    restart: "no"
+
+  airflow-init:
+    <<: *airflow
+    command: ["db"]
+    restart: "no"
+
+  airflow-api-server:
+    <<: *airflow
+    command: ["api-server"]
+    ports: ["127.0.0.1:18083:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v2/monitor/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: 640m
+
+  airflow-scheduler:
+    <<: *airflow
+    command: ["scheduler"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8974/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: 640m   # dbt runs here as a child process (LocalExecutor)
+
+  airflow-dag-processor:
+    <<: *airflow
+    command: ["dag-processor"]
+    mem_limit: 384m   # parses the DAG files; 256MB ran at 200MB+ (measured 2026-12-14)
+
+  superset-init:
+    build: ../../data/superset
+    image: pass-superset:6.1.0-trino
+    profiles: [data]
+    env_file: ../compose.local.env
+    command: ["init"]
+    depends_on:
+      polaris-db: { condition: service_healthy }
+    restart: "no"
+
+  superset:
+    image: pass-superset:6.1.0-trino
+    profiles: [data]
+    ports: ["127.0.0.1:18088:8088"]
+    env_file: ../compose.local.env
+    environment:
+      SERVER_WORKER_AMOUNT: "1"
+      SERVER_THREADS_AMOUNT: "8"
+    command: ["server"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8088/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: 768m
+
+  superset-setup:
+    image: pass-superset:6.1.0-trino
+    profiles: [data]
+    env_file: ../compose.local.env
+    command: ["setup"]
+    depends_on:
+      superset: { condition: service_healthy }
+    restart: "no"
+
+volumes:
+  airflow-logs: {}

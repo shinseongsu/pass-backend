@@ -30,6 +30,13 @@ class MarketLog {
         builder.log("quote.subscription.changed")
     }
 
+    /** 04 6.3 구독 임대: a holder's list replaced, or dropped because it was not renewed in time. */
+    fun lease(holderType: String, holderId: String, count: Int) = logger.atInfo().field("event", "quote.subscription.lease")
+        .field("result", "ok").field("holderType", holderType).field("holderId", holderId).field("count", count).log("quote.subscription.lease")
+
+    fun leaseExpired(holderType: String, holderId: String) = logger.atWarn().field("event", "quote.subscription.lease-expired")
+        .field("result", "expired").field("holderType", holderType).field("holderId", holderId).log("quote.subscription.lease-expired")
+
     fun stream(event: String, streamId: String) = logger.atInfo().field("event", event).field("result", "ok").field("streamId", streamId).log(event)
 
     fun freshness(key: SymbolKey, from: String, to: String) = logger.atInfo().field("event", "quote.freshness.changed").field("result", "ok")

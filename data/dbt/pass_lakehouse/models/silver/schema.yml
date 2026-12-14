@@ -1,0 +1,66 @@
+# silver (08 4.2, 6장): bronze CDC changes reduced to the current row per primary key. Operator and dbt only (4.2-1).
+version: 2
+
+models:
+  - name: virtual_accounts
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: user_id
+        data_tests: [not_null]
+      - name: market
+        data_tests:
+          - accepted_values: {arguments: {values: ['DOMESTIC', 'OVERSEAS', 'CRYPTO']}}
+  - name: virtual_orders
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('virtual_accounts'), field: account_id}}
+      - name: side
+        data_tests:
+          - accepted_values: {arguments: {values: ['BUY', 'SELL']}}
+  - name: executions
+    columns:
+      - name: fill_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('virtual_orders'), field: order_id}}
+      - name: trading_date
+        data_tests: [not_null]
+  - name: ledger_entries
+    columns:
+      - name: entry_id
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests:
+          - relationships: {arguments: {to: ref('virtual_accounts'), field: account_id}}
+  - name: positions
+    data_tests:
+      - unique_columns: {arguments: {columns: ['account_id', 'symbol']}}
+  - name: orders
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('virtual_accounts'), field: account_id}}
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['CREATED', 'SENDING', 'ACCEPTED', 'PARTIALLY_FILLED', 'FILLED', 'CANCELED', 'REJECTED', 'UNKNOWN']}
+  - name: order_timeline
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - relationships: {arguments: {to: ref('orders'), field: order_id}}
+  - name: account_daily
+    data_tests:
+      - unique_columns: {arguments: {columns: ['account_id', 'trade_date']}}

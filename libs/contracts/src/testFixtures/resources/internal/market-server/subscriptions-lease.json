@@ -1,0 +1,7 @@
+{
+  "symbols": [
+    { "market": "DOMESTIC", "symbol": "005930", "channels": ["QUOTE"] },
+    { "market": "OVERSEAS", "symbol": "NAS.AAPL", "channels": ["QUOTE"] }
+  ],
+  "leaseSeconds": 60
+}

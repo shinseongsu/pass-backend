@@ -1,0 +1,8 @@
+{"eventId": "01a2b0e2-5c1d-7a10-8a3b-1c2d3e4f5a80", "eventType": "admin.audit.completed", "schemaVersion": 1,
+ "aggregateId": "01a2b0e0-0000-7000-8000-0000000000c1", "aggregateVersion": 2, "occurredAt": "2026-12-13T05:00:01.123456Z",
+ "producer": "admin-server", "environment": null, "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3d",
+ "payload": {"operationId": "01a2b0e0-0000-7000-8000-0000000000c1", "phase": "COMPLETED", "action": "KILL_SWITCH_OFF",
+  "actorOperatorId": "01a2b0e0-0000-7000-8000-0000000000d1", "targetServer": "risk-server", "targetType": "KILL_SWITCH",
+  "targetId": "GLOBAL", "reason": "점검 끝", "request": {"scope": "GLOBAL", "expectedVersion": "3"},
+  "after": {"on": "false", "version": "4"}, "result": "SUCCEEDED", "stepUp": "OTP", "clientIpMasked": "127.0.0.x",
+  "occurredAt": "2026-12-13T05:00:01.123456Z"}}

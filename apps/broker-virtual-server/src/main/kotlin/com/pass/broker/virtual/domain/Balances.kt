@@ -108,6 +108,17 @@ class Position(
         averagePrice = cost.divide(quantity, scale, RoundingMode.HALF_UP)
     }
 
+    /**
+     * A split or reverse split (09 4.2-2): the whole holding becomes [quantityAfter] at [averagePriceAfter]. Only with
+     * nothing reserved — the caller cancels the symbol's open orders first.
+     */
+    fun split(quantityAfter: BigDecimal, averagePriceAfter: BigDecimal) {
+        require(reservedQuantity.signum() == 0) { "cancel open sell orders before a split" }
+        require(quantityAfter.signum() >= 0)
+        quantity = quantityAfter
+        averagePrice = if (quantityAfter.signum() == 0) BigDecimal.ZERO else averagePriceAfter
+    }
+
     /** A sell fill uses shares that its order reserved. */
     fun sold(amount: BigDecimal) {
         require(amount <= reservedQuantity) { "sell more than reserved" }

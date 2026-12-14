@@ -378,7 +378,26 @@ class VirtualLedgerIntegrationTest {
             .isEqualTo("LEDGER_MISMATCH")
         val refused = place(user, api.order(UuidV7.next().toString(), account, "BUY", "LIMIT", "1", "1000"))
         assertThat(refused.json["brokerCode"].asString()).isEqualTo("ACCOUNT_ON_HOLD")
+        // 12단계: operators see the hold, and lifting it re-checks first — still different = 409 and the hold stays.
+        val holds = api.call("GET", "/internal/v1/broker/admin/holds", null, caller = "admin-server")
+        val held = holds.json["holds"].firstOrNull { it["accountId"].asString() == account }
+        assertThat(held?.get("differences")?.toString()).isEqualTo("[\"cash\"]")
+        val release = "/internal/v1/broker/admin/accounts/$account/release-hold"
+        assertThat(api.call("POST", release, null, caller = "account-server").status).isEqualTo(403)
+        val checksBefore = jdbc.queryForObject("SELECT COUNT(*) FROM ledger_check WHERE account_id = ?", Int::class.java, account)!!
+        val still = api.call("POST", release, null, caller = "admin-server")
+        assertThat(still.status).isEqualTo(409)
+        assertThat(still.json["code"].asString()).isEqualTo("LEDGER_STILL_MISMATCHED")
+        // 아키텍처 Q-4: the refused release's own check stays recorded (09 9장 "ledger_check에 한 줄").
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_check WHERE account_id = ?", Int::class.java, account)).isEqualTo(checksBefore + 1)
         jdbc.update("UPDATE cash_balance SET total = total - 1 WHERE account_id = ?", account)
+        val released = api.call("POST", release, null, caller = "admin-server")
+        assertThat(released.status).isEqualTo(200)
+        assertThat(released.json["released"].asBoolean()).isTrue()
+        assertThat(jdbc.queryForObject("SELECT order_hold FROM virtual_account WHERE account_id = ?", String::class.java, account)).isNull()
+        assertThat(api.call("POST", release, null, caller = "admin-server").json["released"].asBoolean()).isFalse()
+        val after = place(user, api.order(UuidV7.next().toString(), account, "BUY", "LIMIT", "1", "1000"))
+        assertThat(after.json["brokerCode"]?.asString()).isNotEqualTo("ACCOUNT_ON_HOLD")
     }
 
     private fun status(orderId: String) = jdbc.queryForObject("SELECT status FROM virtual_order WHERE order_id = ?", String::class.java, orderId)

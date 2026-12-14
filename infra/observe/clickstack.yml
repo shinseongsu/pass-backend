@@ -1,0 +1,72 @@
+# ClickStack log path (15단계, 08 11.6, 사용자 결정 2026-12-14: ELK 대신): OpenTelemetry Collector → ClickHouse (the same
+# one as the real-time tables, rt/compose.yml) ← HyperDX. Part of the observe profile; `pnpm infra:observe`.
+# The collector takes OTLP 4317/4318 on 127.0.0.1 (Jaeger now receives from it inside Docker). HyperDX on 127.0.0.1:18086.
+# Limits: collector 256MB, HyperDX 768MB, its MongoDB 384MB.
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    profiles: [observe]
+    command: ["--config", "/etc/otelcol/config.yaml"]
+    ports: ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
+    # The image has no shell to drop the other local values; the config reads PASS_CLICKHOUSE_OTEL_PASSWORD only.
+    env_file: ../compose.local.env
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      clickhouse: { condition: service_healthy }
+      jaeger: { condition: service_started }
+    mem_limit: 256m
+
+  hyperdx-db:
+    # HyperDX keeps its users, saved searches and sources here (not the logs). Docker network only, no login.
+    image: mongo:9.0.8
+    profiles: [observe]
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25", "--quiet"]
+    volumes:
+      - hyperdx-db-data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ping:1}).ok' | grep -q 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 384m   # WiredTiger cache 0.25GB is the smallest value mongod accepts
+
+  hyperdx:
+    image: clickhouse/clickstack:2.48.0
+    profiles: [observe]
+    ports: ["127.0.0.1:18086:18086"]
+    env_file: ../compose.local.env   # hyperdx-start.sh keeps the reader password and session key, drops the rest
+    environment:
+      HYPERDX_APP_PORT: "18086"
+      HYPERDX_API_PORT: "8000"
+      FRONTEND_URL: http://127.0.0.1:18086
+      MONGO_URI: mongodb://hyperdx-db:27017/hyperdx
+      USAGE_STATS_ENABLED: "false"
+      OTEL_SDK_DISABLED: "true"
+      HYPERDX_LOG_LEVEL: warn
+    entrypoint: ["/bin/sh", "/etc/pass-observe/hyperdx-start.sh"]
+    volumes:
+      - ./hyperdx-start.sh:/etc/pass-observe/hyperdx-start.sh:ro
+    depends_on:
+      hyperdx-db: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:18086/api/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    mem_limit: 768m
+
+  hyperdx-setup:
+    image: curlimages/curl:8.17.0
+    profiles: [observe]
+    env_file: ../compose.local.env
+    entrypoint: ["/bin/sh", "/etc/pass-observe/hyperdx-setup.sh"]
+    volumes:
+      - ./hyperdx-setup.sh:/etc/pass-observe/hyperdx-setup.sh:ro
+    depends_on:
+      hyperdx: { condition: service_healthy }
+    restart: "no"
+
+volumes:
+  hyperdx-db-data: {}

@@ -1,0 +1,32 @@
+<!-- ClickHouse for one laptop (15단계, 08 4.3·13장): small caches, Prometheus metrics for the observe profile,
+     and the internal log tables kept short so they do not grow without end. Merged into the image's config. -->
+<clickhouse>
+    <logger><level>warning</level><console>1</console></logger>
+    <max_server_memory_usage>1073741824</max_server_memory_usage>
+    <mark_cache_size>134217728</mark_cache_size>
+    <index_mark_cache_size>33554432</index_mark_cache_size>
+    <uncompressed_cache_size>0</uncompressed_cache_size>
+    <max_concurrent_queries>40</max_concurrent_queries>
+    <interserver_http_port remove="1"/>
+    <prometheus>
+        <endpoint>/metrics</endpoint>
+        <port>9363</port>
+        <metrics>true</metrics>
+        <events>true</events>
+        <asynchronous_metrics>true</asynchronous_metrics>
+    </prometheus>
+    <query_log replace="1">
+        <database>system</database><table>query_log</table>
+        <engine>ENGINE = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + INTERVAL 3 DAY DELETE</engine>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </query_log>
+    <part_log remove="1"/>
+    <trace_log remove="1"/>
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <latency_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <text_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <processors_profile_log remove="1"/>
+</clickhouse>

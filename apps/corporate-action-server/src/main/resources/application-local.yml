@@ -1,0 +1,7 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  flyway:
+    user: corporate_action_migrator
+    password: ${PASS_DB_CORPORATE_ACTION_MIGRATOR_PASSWORD:local-corporate-action-migrator-pass}
+  datasource:
+    password: ${PASS_DB_CORPORATE_ACTION_PASSWORD:local-corporate-action-pass}

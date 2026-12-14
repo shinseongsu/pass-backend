@@ -1,0 +1,3 @@
+{"actionId": "01a2b0e0-0000-7000-8000-0000000ca001", "step": "ENTITLE", "market": "DOMESTIC", "symbol": "005930",
+ "actionType": "CASH_DIVIDEND", "cutoff": "2026-12-29T15:00:00Z", "payDate": "2027-04-20", "cashPerShare": "361",
+ "currency": "KRW", "ratioFrom": null, "ratioTo": null}

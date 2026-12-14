@@ -9,4 +9,9 @@ curl -fsS -u "$auth" -X PUT "$es/_security/role/instrument_app" -H 'Content-Type
   -d '{"cluster":["monitor"],"indices":[{"names":["instrument","instrument-*"],"privileges":["all"]}]}' >/dev/null
 printf '{"password":"%s","roles":["instrument_app"]}' "$PASS_ELASTIC_INSTRUMENT_PASSWORD" |
   curl -fsS -u "$auth" -X PUT "$es/_security/user/instrument_app" -H 'Content-Type: application/json' -d @- >/dev/null
+# insight-server (17단계, 07 C4): the filing search copy `insight-docs` (alias) and its versions `insight-docs-v*`.
+curl -fsS -u "$auth" -X PUT "$es/_security/role/insight_app" -H 'Content-Type: application/json' \
+  -d '{"cluster":["monitor"],"indices":[{"names":["insight-docs","insight-docs-*"],"privileges":["all"]}]}' >/dev/null
+printf '{"password":"%s","roles":["insight_app"]}' "$PASS_ELASTIC_INSIGHT_PASSWORD" |
+  curl -fsS -u "$auth" -X PUT "$es/_security/user/insight_app" -H 'Content-Type: application/json' -d @- >/dev/null
 echo "pass: elasticsearch users ready"

@@ -76,6 +76,17 @@ class RecoveryService(
         }
     }
 
+    /**
+     * An operator's "ask now" (05 6-6 `recheck`, 12단계): the same single [confirm] the 5-second job runs, for one order.
+     * Never sends again. Returns the order as it is afterwards (null = no such order).
+     */
+    fun recheck(orderId: String): com.pass.trade.domain.TradeOrder? {
+        val order = orders.find(orderId) ?: return null
+        if (order.status == OrderStatus.UNKNOWN) confirm(orderId)
+        log.info("order.recheck", "orderId" to orderId, "fromStatus" to order.status.name)
+        return orders.find(orderId)
+    }
+
     private fun confirm(orderId: String) {
         val order = orders.find(orderId) ?: return
         if (order.status != OrderStatus.UNKNOWN) return

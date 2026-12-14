@@ -55,6 +55,9 @@ class PassEnvironmentPostProcessorTests {
         process(set)
         assertEquals("true", set.getProperty("management.tracing.export.otlp.enabled"))
         assertEquals("http://127.0.0.1:4318/v1/traces", set.getProperty("management.opentelemetry.tracing.export.otlp.endpoint"))
+        // 15단계: logs follow the spans to the same collector, at its logs path; without an endpoint both stay off.
+        assertEquals("http://127.0.0.1:4318/v1/logs", set.getProperty("management.opentelemetry.logging.export.otlp.endpoint"))
+        assertEquals("false", none.getProperty("management.logging.export.otlp.enabled"))
     }
 
     @Test

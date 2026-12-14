@@ -1,0 +1,25 @@
+# No password: local Trino trusts the user name (127.0.0.1 only, 08 6장 — HTTPS + password before deployment,
+# then PASS_TRINO_DBT_PASSWORD from 01 부록 C). `dbt` builds silver·gold, `maintenance` runs iceberg_maintenance.
+pass_lakehouse:
+  target: dbt
+  outputs:
+    dbt:
+      type: trino
+      method: none
+      user: dbt
+      host: "{{ env_var('PASS_TRINO_HOST', 'trino') }}"
+      port: "{{ env_var('PASS_TRINO_PORT', '8080') | int }}"
+      http_scheme: http
+      database: iceberg_dbt
+      schema: silver
+      threads: 2
+    maintenance:
+      type: trino
+      method: none
+      user: maintenance
+      host: "{{ env_var('PASS_TRINO_HOST', 'trino') }}"
+      port: "{{ env_var('PASS_TRINO_PORT', '8080') | int }}"
+      http_scheme: http
+      database: iceberg_maintain
+      schema: bronze
+      threads: 1

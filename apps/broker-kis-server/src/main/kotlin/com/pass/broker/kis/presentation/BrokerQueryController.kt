@@ -4,6 +4,8 @@ import com.pass.broker.kis.application.AccountListService
 import com.pass.broker.kis.application.BalanceQueryService
 import com.pass.broker.kis.application.BrokerFailure
 import com.pass.broker.kis.application.QuoteQueryService
+import com.pass.broker.kis.application.BarQueryService
+import com.pass.contracts.internal.broker.BrokerBars
 import com.pass.contracts.internal.broker.BrokerQuote
 import com.pass.contracts.internal.InternalProblem
 import com.pass.contracts.internal.broker.BalanceSnapshot
@@ -25,6 +27,7 @@ class BrokerQueryController(
     private val accounts: AccountListService,
     private val balances: BalanceQueryService,
     private val quotes: QuoteQueryService,
+    private val bars: BarQueryService,
 ) {
     @GetMapping("/accounts")
     fun accounts(): BrokerAccountsResponse = accounts.list()
@@ -36,6 +39,12 @@ class BrokerQueryController(
     @GetMapping("/quotes/{market}/{symbol}")
     fun quote(@PathVariable market: String, @PathVariable symbol: String, @RequestParam(required = false) exchange: String?): BrokerQuote =
         quotes.quote(market, symbol, exchange)
+
+    /** 06 6-6 봉 (18단계 백테스트): daily bars only; market-server only (application.yaml). */
+    @GetMapping("/bars/{market}/{symbol}")
+    fun bars(@PathVariable market: String, @PathVariable symbol: String, @RequestParam interval: String, @RequestParam from: String,
+             @RequestParam to: String, @RequestParam(required = false) exchange: String?): BrokerBars =
+        bars.bars(market, symbol, exchange, interval, from, to)
 
     @GetMapping("/health")
     fun health(): Map<String, Any> = accounts.health()

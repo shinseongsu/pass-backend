@@ -1,0 +1,16 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  # Flyway with its own account (결정 C4): the server's `strategy_app` reads and writes rows only.
+  flyway:
+    user: strategy_migrator
+    password: ${PASS_DB_STRATEGY_MIGRATOR_PASSWORD:local-strategy-migrator-pass}
+  datasource:
+    password: ${PASS_DB_STRATEGY_PASSWORD:local-strategy-pass}
+pass:
+  strategy:
+    # The fake broker runs on weekends too (like risk's require-regular-session: false here).
+    regular-buy:
+      require-session: false
+    # T-1: price conditions likewise judge outside the regular session here.
+    price-condition:
+      require-session: false

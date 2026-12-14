@@ -14,6 +14,10 @@ object Messages {
     fun filled(symbol: String, quantity: BigDecimal, side: String, price: BigDecimal, currency: String) =
         "$symbol ${amount(quantity)}주 ${sideKo(side)} 체결 (${money(price, currency)})"
 
+    /** Coins (19-d): the quantity in the coin's own unit with all 8 places ("KRW-BTC 0.00015486 BTC"), never rounded "주". */
+    fun filledCoin(label: String, pair: String, quantity: BigDecimal, side: String, price: BigDecimal, currency: String) =
+        "$label ${DecimalFormat("#,##0.########").format(quantity)} ${pair.substringAfter('-')} ${sideKo(side)} 체결 (${money(price, currency)})"
+
     fun rejected(symbol: String, side: String, code: String?) = "$symbol ${sideKo(side)} 주문 거부: ${reason(code)}"
 
     fun unknown(symbol: String, side: String, orderId: String) =
@@ -24,6 +28,9 @@ object Messages {
 
     fun brokerHealth(broker: String, environment: String, component: String, status: String) =
         "[증권사 연결] $broker $environment $component ${statusKo(status)}"
+
+    /** Flink `data.alert` (08 7.1): the job's own sentence, marked as a data alert so it is not mistaken for a Grafana rule. */
+    fun dataAlert(firing: Boolean, alertType: String, message: String) = "[데이터 알림 ${if (firing) "발생" else "해결됨"}] $alertType: $message"
 
     fun grafana(firing: Boolean, title: String, summary: String?) =
         "[${if (firing) "발생" else "해결됨"}] $title" + (summary?.takeIf { it.isNotBlank() }?.let { " — $it" } ?: "")
@@ -41,11 +48,16 @@ object Messages {
         "PRICE_TOO_FAR" -> "현재가와 차이가 큰 가격"
         "TICK_SIZE_INVALID" -> "호가 단위에 맞지 않는 가격"
         "QUOTE_STALE", "QUOTE_UNAVAILABLE" -> "현재가를 확인할 수 없음"
-        "KILL_SWITCH_ON" -> "긴급 정지 중"
+        "KILL_SWITCH_ON", "KILL_SWITCH" -> "긴급 정지 중"
         "DAILY_COUNT_EXCEEDED" -> "하루 주문 횟수 한도"
         "DAILY_AMOUNT_EXCEEDED" -> "하루 매수 금액 한도"
         "ORDER_AMOUNT_EXCEEDED", "ORDER_QTY_EXCEEDED" -> "한 번 주문 한도"
         "DAILY_LOSS_REACHED" -> "하루 손실 한도"
+        "FX_UNAVAILABLE" -> "환율 정보 없음"
+        "ORDER_AMOUNT_TOO_SMALL" -> "최소 주문 금액보다 작음"
+        "INSTRUMENT_HALTED" -> "거래 정지 종목"
+        "CONCENTRATION_EXCEEDED" -> "한 종목 비중 한도"
+        "STRATEGY_ORDER_AMOUNT_EXCEEDED", "STRATEGY_DAILY_COUNT_EXCEEDED", "STRATEGY_DAILY_AMOUNT_EXCEEDED" -> "자동 주문 한도"
         else -> "사유 코드 $code"
     }
 

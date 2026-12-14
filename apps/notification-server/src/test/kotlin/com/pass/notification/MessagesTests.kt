@@ -36,6 +36,29 @@ class MessagesTests {
     }
 
     @Test
+    fun `a coin fill shows the coin amount in its own unit, a stock fill in shares`() {
+        val read = reader.read(ContractExamples.event("broker.execution.fill", 1), "broker.execution")
+        val stock = read.envelope.payload as BrokerExecutionPayload
+        val coin = stock.copy(market = "CRYPTO", exchange = "UPBIT", symbol = "KRW-BTC", fillQuantity = java.math.BigDecimal("0.00015486"),
+            fillPrice = java.math.BigDecimal("64605000"), currency = "KRW", side = "SELL")
+        assertEquals("KRW-BTC 0.00015486 BTC 매도 체결 (64,605,000원)", EventMessages.execution(read.envelope, coin)!!.text)
+        assert(EventMessages.execution(read.envelope, stock)!!.text.contains("주 ")) { "stock fill keeps shares" }
+    }
+
+    @Test
+    fun `reject codes users met in a real run read as words, not codes`() {
+        val read = reader.read(ContractExamples.event("trade.order.filled", 1), "trade.order-event")
+        val order = read.envelope.payload as TradeOrderPayload
+        for (code in listOf("FX_UNAVAILABLE", "ORDER_AMOUNT_TOO_SMALL", "STRATEGY_ORDER_AMOUNT_EXCEEDED", "CONCENTRATION_EXCEEDED")) {
+            val text = EventMessages.order(read.envelope, order.copy(status = "REJECTED", rejectCode = code))!!.text
+            assert(!text.contains("사유 코드")) { text }
+        }
+        // The kill switch is refused by trade itself: no code, only the kind.
+        val killed = EventMessages.order(read.envelope, order.copy(status = "REJECTED", rejectCode = null, rejectKind = "KILL_SWITCH"))!!.text
+        assert(killed.endsWith("주문 거부: 긴급 정지 중")) { killed }
+    }
+
+    @Test
     fun `only rejected and unknown orders send something`() {
         val read = reader.read(ContractExamples.event("trade.order.filled", 1), "trade.order-event")
         val filled = read.envelope.payload as TradeOrderPayload

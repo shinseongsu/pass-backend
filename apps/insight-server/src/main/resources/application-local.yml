@@ -1,0 +1,18 @@
+# LOCAL DEVELOPMENT ONLY (사용자 결정 2026-12-08: 로컬 값은 application-local.yml). Matches infra/compose.local.env.
+spring:
+  flyway:
+    user: insight_migrator
+    password: ${PASS_DB_INSIGHT_MIGRATOR_PASSWORD:local-insight-migrator-pass}
+  datasource:
+    password: ${PASS_DB_INSIGHT_PASSWORD:local-insight-pass}
+  mongodb:
+    uri: mongodb://insight_app:${PASS_MONGO_INSIGHT_PASSWORD:local-mongo-insight-pass}@127.0.0.1:27017/insight?authSource=insight&serverSelectionTimeoutMS=2000
+  data:
+    redis:
+      password: ${PASS_REDIS_INSIGHT_PASSWORD:local-redis-insight}
+pass:
+  insight:
+    neo4j:
+      password: ${PASS_NEO4J_PASSWORD:local-neo4j-pass}
+    search:
+      password: ${PASS_ELASTIC_INSIGHT_PASSWORD:local-elastic-insight}

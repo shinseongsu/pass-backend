@@ -75,9 +75,21 @@ class InternalReferenceController(
         if (market.trim().uppercase() == "CRYPTO") calendar.continuousNow() else calendar.now(market(market))
 
     /**
+     * 거래일 목록 (16단계, 07 D4 배당락일 계산): only the days known to the calendar, `tradingDay` true or false. Caller:
+     * corporate-action-server. Days missing here are unknown (the caller falls back to weekdays and says so).
+     */
+    @GetMapping("/internal/v1/calendar/days")
+    fun days(@RequestParam market: String, @RequestParam from: LocalDate, @RequestParam to: LocalDate): Map<String, Any> =
+        mapOf("days" to calendar.range(market(market), from, to).map { (_, p) -> mapOf("tradeDate" to p.tradeDate, "tradingDay" to p.tradingDay) })
+
+    /**
      * 19-d: Upbit KRW pairs listed now (names, 유의·주의). Caller: market-server only, which shows them only to users allowed
      * to see Upbit data (C-13). Order rules of one pair stay on `/{exchange}/{symbol}/order-rules`.
      */
+    /** 17단계 (07 C4): listed stocks of a market for insight-server's filing collection. Caller: insight-server only. */
+    @GetMapping("/internal/v1/instruments/listed")
+    fun listed(@RequestParam market: String): Map<String, Any> = mapOf("instruments" to instruments.listedIn(market))
+
     @GetMapping("/internal/v1/instruments/crypto-pairs")
     fun cryptoPairs(): Map<String, Any> = mapOf("pairs" to instruments.cryptoPairs())
 

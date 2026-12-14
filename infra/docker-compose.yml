@@ -2,8 +2,16 @@
 # Start: docker compose -f backend/infra/docker-compose.yml --profile core up -d   (or `pnpm infra:up`)
 # core: MySQL, Redis, Mailpit, Kafka (+ topic setup). search: Elasticsearch (instrument search). workflow: Temporal.
 # cdc: Debezium Connect ① (outbox). vitess: vttestserver for account-server (9단계). observe: Prometheus, Grafana, Jaeger
-# (10단계, `pnpm infra:observe`). Others come with their stages.
+# (10단계, `pnpm infra:observe`). insight: MongoDB, Neo4j (17단계, `pnpm infra:insight`). lake: SeaweedFS, Polaris, Connect ②,
+# Trino (13단계, `pnpm infra:lake`, services in lake/compose.yml). data: Airflow, Superset (14단계, `pnpm infra:data`,
+# services in data/compose.yml, needs lake). rt: ClickHouse, Flink (15단계, `pnpm infra:rt`, rt/compose.yml); observe also
+# starts ClickHouse for the server logs (ClickStack). Others come with their stages.
 name: pass
+include:
+  - lake/compose.yml
+  - data/compose.yml
+  - rt/compose.yml
+  - observe/clickstack.yml
 services:
   mysql:
     image: mysql:9.7.4
@@ -196,7 +204,7 @@ services:
     profiles: [cdc]
     env_file: compose.local.env
     environment:
-      OUTBOX_SCHEMAS: "auth instrument broker_virtual trade risk"
+      OUTBOX_SCHEMAS: "auth instrument broker_virtual trade risk admin corporate_action"
     depends_on:
       mysql: { condition: service_healthy }
     entrypoint: ["/bin/sh", "/etc/pass-cdc/db-init.sh"]
@@ -261,8 +269,49 @@ services:
       retries: 60
     mem_limit: 1g
 
+  # ── insight (17단계, 07 C4): MongoDB keeps the collected filings (원문), Neo4j the stock ↔ company ↔ filing graph.
+  #    Elasticsearch (above, same node as instrument search) holds the search copy `insight-docs`. `pnpm infra:insight`. ──
+  mongo:
+    image: mongo:9.0.8
+    profiles: [insight]
+    ports: ["127.0.0.1:27017:27017"]
+    env_file: compose.local.env     # PASS_MONGO_ROOT_PASSWORD, PASS_MONGO_INSIGHT_PASSWORD (local values)
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+    # The root password comes from the env file under the pass name; init/insight-user.js makes `insight_app` (readWrite on `insight` only).
+    entrypoint: ["/bin/sh", "-c", "MONGO_INITDB_ROOT_PASSWORD=\"$$PASS_MONGO_ROOT_PASSWORD\" exec docker-entrypoint.sh mongod --wiredTigerCacheSizeGB 0.25"]
+    volumes:
+      - ./mongo/init:/docker-entrypoint-initdb.d:ro
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet -u root -p \"$$PASS_MONGO_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.runCommand({ping:1}).ok' | grep -q 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 512m
+
+  neo4j:
+    image: neo4j:2026.10.2
+    profiles: [insight]
+    ports: ["127.0.0.1:7474:7474", "127.0.0.1:7687:7687"]
+    env_file: compose.local.env     # PASS_NEO4J_PASSWORD (local value)
+    environment:
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 128m
+    entrypoint: ["/bin/sh", "-c", "NEO4J_AUTH=\"neo4j/$$PASS_NEO4J_PASSWORD\" exec tini -g -- /startup/docker-entrypoint.sh neo4j"]
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:7474 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    mem_limit: 1g
+
   # ── observe (10단계, 08 11장): Prometheus scrapes the servers on the host, Grafana alerts → notification-server,
-  #    Jaeger receives spans over OTLP (pnpm dev sets PASS_OTLP_ENDPOINT when 4318 answers). `pnpm infra:observe`. ──
+  #    Jaeger keeps spans. 15단계: logs and spans go over OTLP to the ClickStack collector (observe/clickstack.yml; pnpm dev
+  #    sets PASS_OTLP_ENDPOINT when 4318 answers), stored in ClickHouse and shown by HyperDX. `pnpm infra:observe`. ──
   prometheus:
     image: prom/prometheus:v3.13.7
     profiles: [observe]
@@ -285,21 +334,26 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
+      # 15단계: plugins come from observe/grafana/plugins only (read-only); no download from inside the container.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
     entrypoint: ["/bin/sh", "-c", "GF_SECURITY_ADMIN_PASSWORD=\"$$PASS_GRAFANA_ADMIN_PASSWORD\" exec /run.sh"]
     volumes:
       - ./observe/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observe/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
+      # 15단계: the ClickHouse data source plugin, downloaded and checked by observe/grafana/fetch-clickhouse-plugin.sh.
+      - ./observe/grafana/plugins:/var/lib/grafana/plugins:ro
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on: [prometheus, jaeger]
-    mem_limit: 256m
+    mem_limit: 512m   # 15단계: + the ClickHouse plugin's own process (384MB was full in the real run)
 
   jaeger:
     # v2 single binary (OpenTelemetry Collector based). 결정 C2: Badger on a volume, 3 days (observe/jaeger.yaml).
     image: jaegertracing/jaeger:2.23.0
     profiles: [observe]
+    # 15단계: spans arrive from the ClickStack collector (observe/clickstack.yml), which now holds 4317/4318 on the host.
     command: ["--config", "/etc/jaeger/config.yaml"]
-    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
+    ports: ["127.0.0.1:16686:16686"]
     volumes:
       - ./observe/jaeger.yaml:/etc/jaeger/config.yaml:ro
       - jaeger-data:/tmp
@@ -314,3 +368,5 @@ volumes:
   prometheus-data: {}
   grafana-data: {}
   jaeger-data: {}
+  mongo-data: {}
+  neo4j-data: {}

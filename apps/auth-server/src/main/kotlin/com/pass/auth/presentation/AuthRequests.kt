@@ -22,6 +22,9 @@ data class ResetRequest(val token: String = "", val newPassword: String = "")
 
 data class PasswordChangeRequest(val currentPassword: String = "", val newPassword: String = "")
 
+/** 1회용 재확인 (02 6.2): `purpose` STRATEGY_ENABLE, `target` the strategy ID. */
+data class StepUpRequest(val password: String = "", val purpose: String = "", val target: String = "")
+
 data class AcceptedResponse(val status: String)
 
 data class LoginResponse(val user: UserView, val sessionExpiresAt: Instant, val accessExpiresAt: Instant, val newDevice: Boolean)

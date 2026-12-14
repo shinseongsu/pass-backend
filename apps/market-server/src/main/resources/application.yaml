@@ -76,6 +76,15 @@ pass:
     allowed-callers:
       - pattern: /api/**
         callers: [gateway]
+      # 구독 임대 (04 6.3, 11단계): strategy-server keeps its strategies' symbols alive.
+      - pattern: /internal/v1/market/subscriptions/**
+        callers: [strategy-server]
+      # 과거 봉 (04 6.3, 18단계 백테스트): strategy-server, signed with the user.
+      - pattern: /internal/v1/market/bars/**
+        callers: [strategy-server]
+      # 관리자 화면의 시세 상태 (02 6.3, 12단계).
+      - pattern: /internal/v1/admin/**
+        callers: [admin-server]
     targets:
       broker-kis-server:
         base-url: http://127.0.0.1:8085
@@ -92,6 +101,20 @@ pass:
         base-url: http://127.0.0.1:8096
         connect-timeout: 500ms
         read-timeout: 4s
+        get-retries: 0
+      # 과거 봉 (04 6.3, 18단계): the same servers with longer waits — KIS pages a year in up to 5 paper calls 1 s apart,
+      # Upbit three days of minute candles in up to 23 calls. Kept apart so a slow bar call never slows quotes.
+      broker-kis-bars:
+        server: broker-kis-server
+        base-url: http://127.0.0.1:8085
+        connect-timeout: 500ms
+        read-timeout: 20s
+        get-retries: 0
+      broker-upbit-bars:
+        server: broker-upbit-server
+        base-url: http://127.0.0.1:8096
+        connect-timeout: 500ms
+        read-timeout: 15s
         get-retries: 0
       broker-bithumb-server:
         base-url: http://127.0.0.1:8097

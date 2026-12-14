@@ -28,5 +28,10 @@ data class InternalApiProperties(
         val readTimeout: Duration = Duration.ofSeconds(3),
         /** Automatic retries for GET only. POST, PUT and DELETE are never retried. */
         val getRetries: Int = 2,
+        /**
+         * The server this target reaches when the key is a second name for it with other waits (18단계: `market-bars` =
+         * market-server with a longer read timeout for past bars). Null = the key is the server name.
+         */
+        val server: String? = null,
     )
 }

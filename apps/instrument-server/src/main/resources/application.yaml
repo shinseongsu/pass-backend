@@ -57,12 +57,18 @@ pass:
     allowed-callers:
       - pattern: /api/**
         callers: [gateway]
+      # 17단계: the listed stock list for insight's filing collection (07 C4). Before `*/*` (first match wins).
+      - pattern: /internal/v1/instruments/listed
+        callers: [insight-server]
       # One instrument (exchange/symbol): also notification-server, for the name in user messages (결정 A4). First match wins,
       # so notification gets this path only — not order rules or ticks.
       - pattern: /internal/v1/instruments/*/*
         callers: [market-server, risk-server, strategy-server, account-server, trade-server, broker-virtual-server, notification-server]
       - pattern: /internal/v1/instruments/**
         callers: [market-server, risk-server, strategy-server, account-server, trade-server, broker-virtual-server]
+      # corporate-action-server: 거래일 목록만 (07 D4 배당락일). Before the /calendar/** rule (first match wins).
+      - pattern: /internal/v1/calendar/days
+        callers: [market-server, risk-server, strategy-server, account-server, trade-server, broker-virtual-server, corporate-action-server]
       - pattern: /internal/v1/calendar/**
         callers: [market-server, risk-server, strategy-server, account-server, trade-server, broker-virtual-server]
       - pattern: /internal/v1/fx/**

@@ -1,0 +1,58 @@
+# Grafana alerts for the lakehouse (14단계, 08 10장·11.4). Same contact point and policy as alerting.yaml.
+# No data = the lake is off (it starts only on request), so no-data never alerts here.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: pass-lake
+    folder: pass
+    interval: 1m
+    rules:
+      - uid: pass-cdc-latency-high
+        title: CDC_LATENCY_HIGH 분석 적재 지연
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: pass-prometheus
+            model:
+              # Debezium's own lag: the newest change it has read vs. when the database made it (MySQL and Vitess).
+              expr: 'max(debezium_metrics_MilliSecondsBehindSource{job="connect-analytics", context="streaming"})'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [300000]}
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Connect ②: CDC가 DB 변경보다 5분 넘게 늦습니다. 분석 표(bronze)만 늦고 주문·체결에는 영향 없음 (08 10장)."}
+      - uid: pass-connect-analytics-failed
+        title: 분석 적재 커넥터 멈춤
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: pass-prometheus
+            model:
+              expr: 'count(kafka_connect_connector_status{job="connect-analytics", status=~"failed|paused"} == 1) or vector(0)'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Connect ②: 멈춘(FAILED·PAUSED) 커넥터가 있습니다. 127.0.0.1:8384/connectors/<이름>/status 확인 (08 10장)."}

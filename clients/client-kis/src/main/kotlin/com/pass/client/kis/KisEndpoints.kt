@@ -5,7 +5,8 @@ import com.pass.core.InvestEnvironment
 /**
  * The only KIS operations this project may call. Checked against the 2026-12-07 KIS spec workbook:
  * 접근토큰발급(P) 인증-001 B9:B12, 주식잔고조회 v1_국내주식-006 B5:B12, 해외주식 잔고 v1_해외주식-006 B5:B12.
- * 주식현재가 시세 v1_국내주식-008, 해외주식 현재체결가 v1_해외주식-009, 웹소켓 접속키 실시간-000 (stage 7). No order endpoints.
+ * 주식현재가 시세 v1_국내주식-008, 해외주식 현재체결가 v1_해외주식-009, 웹소켓 접속키 실시간-000 (stage 7), 기간별시세 v1_국내주식-016·
+ * v1_해외주식-010 (stage 18). No order endpoints.
  */
 enum class KisEndpoint(val method: String, val path: String, val apiId: String, private val liveTrId: String?, private val paperTrId: String?) {
     TOKEN("POST", "/oauth2/tokenP", "인증-001", null, null),
@@ -16,6 +17,10 @@ enum class KisEndpoint(val method: String, val path: String, val apiId: String, 
     // 주식현재가 시세 v1_국내주식-008 B5:B12 and 해외주식 현재체결가 v1_해외주식-009 B5:B12: same TR ID for live and paper.
     DOMESTIC_PRICE("GET", "/uapi/domestic-stock/v1/quotations/inquire-price", "v1_국내주식-008", "FHKST01010100", "FHKST01010100"),
     OVERSEAS_PRICE("GET", "/uapi/overseas-price/v1/quotations/price", "v1_해외주식-009", "HHDFS00000300", "HHDFS00000300"),
+    // 국내주식기간별시세(일_주_월_년) v1_국내주식-016 B5:B12 and 해외주식 기간별시세 v1_해외주식-010 B5:B12: same TR ID for
+    // live and paper, at most 100 rows a call, `tr_cont` 다음조회 불가 (18단계 백테스트, 07 A15-1).
+    DOMESTIC_DAILY_BARS("GET", "/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", "v1_국내주식-016", "FHKST03010100", "FHKST03010100"),
+    OVERSEAS_DAILY_BARS("GET", "/uapi/overseas-price/v1/quotations/dailyprice", "v1_해외주식-010", "HHDFS76240000", "HHDFS76240000"),
     ;
 
     fun trId(environment: InvestEnvironment): String? = if (environment.live) liveTrId else paperTrId

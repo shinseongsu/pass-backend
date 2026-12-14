@@ -1,9 +1,11 @@
 package com.pass.instrument.presentation
 
 import com.pass.instrument.application.CalendarService
+import com.pass.instrument.application.FxService
 import com.pass.instrument.application.HolidayFile
 import com.pass.instrument.application.ImportService
 import com.pass.instrument.application.InstrumentService
+import com.pass.instrument.application.ReferenceFailure
 import com.pass.instrument.application.port.SearchSetup
 import com.pass.instrument.domain.CalendarMarket
 import com.pass.support.logging.field
@@ -26,6 +28,7 @@ class StartupAndCommands(
     private val instruments: InstrumentService,
     private val calendar: CalendarService,
     private val imports: ImportService,
+    private val fx: FxService,
     private val searchSetup: SearchSetup,
     private val clock: Clock,
 ) : ApplicationRunner {
@@ -56,7 +59,17 @@ class StartupAndCommands(
                     println("추가한 날: ${calendar.generate(market, option(args, "year").toInt())}")
                 }
                 "reindex-search" -> { searchSetup.ensure(); println("다시 색인한 종목: ${instruments.reindex()}") }
-                else -> throw IllegalArgumentException("unknown command: $command (import-instruments, import-holidays, generate-calendar, reindex-search)")
+                // Hand entry of a rate (03 14장: no KIS code for USD/KRW yet). Without one, risk rejects every US order (FX_UNAVAILABLE).
+                "set-fx" -> {
+                    val input = FxInput.of(arg(args, "pair"), arg(args, "date"), arg(args, "rate"), arg(args, "kind"))
+                    val saved = try { fx.set(input.pair, input.date, input.kind, input.rate, "MANUAL") } catch (bad: ReferenceFailure) {
+                        throw IllegalArgumentException(bad.message)
+                    }
+                    println("환율 ${saved.pair} ${saved.rateDate} ${saved.kind} = ${saved.rate.toPlainString()}")
+                }
+                else -> throw IllegalArgumentException(
+                    "unknown command: $command (import-instruments, import-holidays, generate-calendar, reindex-search, set-fx)",
+                )
             }
             0
         } catch (failure: IllegalArgumentException) {
@@ -79,6 +92,22 @@ class StartupAndCommands(
         }
     }
 
+    private fun arg(args: ApplicationArguments, name: String): String? = args.getOptionValues(name)?.firstOrNull()
+
     private fun option(args: ApplicationArguments, name: String): String =
         args.getOptionValues(name)?.firstOrNull()?.takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("--$name is required")
+}
+
+/**
+ * `set-fx` options, checked before anything is saved. Hand entry of a rate (03 14장: no KIS code for USD/KRW yet); without
+ * one, risk refuses every US order (FX_UNAVAILABLE). Pair and kind words are checked again by [FxService].
+ */
+internal data class FxInput(val pair: String, val date: LocalDate, val kind: String, val rate: java.math.BigDecimal) {
+    companion object {
+        fun of(pair: String?, date: String?, rate: String?, kind: String?): FxInput {
+            val day = date?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: throw IllegalArgumentException("--date is YYYY-MM-DD")
+            val value = rate?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: throw IllegalArgumentException("--rate is a number above 0, e.g. 1470.5")
+            return FxInput(pair?.takeIf { it.isNotBlank() } ?: "USDKRW", day, kind?.uppercase() ?: "DAILY_CLOSE", value)
+        }
+    }
 }

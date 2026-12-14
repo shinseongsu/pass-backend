@@ -27,7 +27,7 @@ data class RiskCheckRequest(
     @get:JsonFormat(shape = JsonFormat.Shape.STRING) val quantity: BigDecimal,
     @get:JsonFormat(shape = JsonFormat.Shape.STRING) val price: BigDecimal?,
     val currency: String,
-    /** manual, strategy:<name>. */
+    /** manual, strategy:<strategy ID> (07 A6). */
     val source: String,
     /** 19-d C-2: KRW to spend of a crypto market buy ([quantity] is 0 then); null otherwise. */
     @get:JsonFormat(shape = JsonFormat.Shape.STRING) val orderAmount: BigDecimal? = null,
@@ -70,4 +70,10 @@ object RiskRejectCodes {
 
     /** 19-d: below the market's smallest order (Upbit KRW market 5,000원). */
     const val ORDER_AMOUNT_TOO_SMALL = "ORDER_AMOUNT_TOO_SMALL"
+
+    /** 11단계: the strategy's own limits (05 6-7 STRATEGY 범위). strategy-server turns the strategy off on these. */
+    const val STRATEGY_ORDER_AMOUNT_EXCEEDED = "STRATEGY_ORDER_AMOUNT_EXCEEDED"
+    const val STRATEGY_DAILY_COUNT_EXCEEDED = "STRATEGY_DAILY_COUNT_EXCEEDED"
+    const val STRATEGY_DAILY_AMOUNT_EXCEEDED = "STRATEGY_DAILY_AMOUNT_EXCEEDED"
+    val STRATEGY_LIMITS = setOf(STRATEGY_ORDER_AMOUNT_EXCEEDED, STRATEGY_DAILY_COUNT_EXCEEDED, STRATEGY_DAILY_AMOUNT_EXCEEDED)
 }

@@ -27,6 +27,8 @@ class SubscriptionManager(
     private val log: MarketLog,
 ) {
     private var sent: List<Feed>? = null
+    /** Holders that keep their list by lease (04 6.3, strategy-server): dropped by [tick] when the lease ends. */
+    private val leases = HashMap<Holder, Instant>()
     private var sentAt: Instant = Instant.EPOCH
     @Volatile private var statusAt: Instant = Instant.EPOCH
     private val statusEvery: Duration = Duration.ofSeconds(4)
@@ -39,9 +41,27 @@ class SubscriptionManager(
         sync(force = false)
     }
 
-    /** Called every few seconds: drops feeds whose grace ended and re-sends the list when due. */
+    /** `PUT /internal/v1/market/subscriptions/...` (04 6.3): the whole list for [holder] until now + [lease]. */
+    @Synchronized
+    fun lease(holder: Holder, feeds: Collection<Feed>, lease: Duration): List<Pair<Feed, String>> {
+        if (feeds.isEmpty()) leases.remove(holder) else leases[holder] = clock.instant().plus(lease)
+        replace(holder, feeds)
+        return feeds.map { it to mode(it) }
+    }
+
+    /** The holder's leased feeds right now (empty after its lease ended). */
+    @Synchronized
+    fun leased(holder: Holder): List<Feed> = book.wanted(clock.instant()).filter { holder in book.holdersOf(it) }
+
+    /** Called every few seconds: ends leases that ran out, drops feeds whose grace ended and re-sends the list when due. */
     @Synchronized
     fun tick() {
+        val now = clock.instant()
+        leases.filterValues { !it.isAfter(now) }.keys.forEach { holder ->
+            leases.remove(holder)
+            book.replace(holder, emptyList(), now)
+            log.leaseExpired(holder.type.name, holder.id)
+        }
         book.expire(clock.instant())
         sync(force = Duration.between(sentAt, clock.instant()) >= reconcileEvery)
     }

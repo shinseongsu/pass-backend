@@ -4,6 +4,7 @@ import com.pass.account.application.copy.EventCopyService
 import com.pass.account.application.port.ConsumedEvent
 import com.pass.account.domain.copy.ExecutionCopy
 import com.pass.account.domain.copy.OrderCopy
+import com.pass.contracts.event.AccountCorporateActionPayload
 import com.pass.contracts.event.AccountResetPayload
 import com.pass.contracts.event.AccountTopics
 import com.pass.contracts.event.BrokerExecutionPayload
@@ -78,7 +79,8 @@ class ExecutionEventListener(private val reader: EventReader, private val copies
 }
 
 /**
- * `broker.account.reset` → the copy moves to the new round (결정 B4), group `account.broker.account`. From the beginning,
+ * `broker.account.reset` → the copy moves to the new round (결정 B4), `broker.account.corporate-action` → the balance is read
+ * again (09 4.2-2), group `account.broker.account`. From the beginning,
  * like the other copy listeners; the reset answer already moved the copy once, this makes sure (and is idempotent).
  */
 @Component
@@ -87,6 +89,11 @@ class AccountResetListener(private val reader: EventReader, private val copies: 
     fun consume(record: ConsumerRecord<String, String?>) {
         val envelope = reader.read(record.value(), AccountTopics.ACCOUNT).envelope
         if (!virtual(envelope.environment)) return
+        // 권리 (09 4.2-2): a dividend or split changed cash or a holding; the copy pulls the balance again like after a cancel.
+        (envelope.payload as? AccountCorporateActionPayload)?.let {
+            copies.applyNotice(GROUP, consumed(record, envelope), it.userId, it.accountId)
+            return
+        }
         val p = envelope.payload as AccountResetPayload
         val market = Market.entries.firstOrNull { it.name == p.market } ?: throw UnreadableEvent("UNKNOWN_MARKET")
         val account = BrokerAccountView(p.accountId, Broker.VIRTUAL, p.environment, market, market.currency, true, p.generation, p.resetAt)

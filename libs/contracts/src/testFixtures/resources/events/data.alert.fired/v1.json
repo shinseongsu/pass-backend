@@ -1,0 +1,23 @@
+{
+  "eventId": "8f0c6d1e-2b9a-3c41-9a57-0d4b6f1e2a33",
+  "eventType": "data.alert.fired",
+  "schemaVersion": 1,
+  "aggregateId": "BROKER_QUALITY_DROP:VIRTUAL",
+  "aggregateVersion": 1765681260123,
+  "occurredAt": "2026-12-14T03:01:00.123Z",
+  "producer": "flink:broker-quality",
+  "environment": null,
+  "traceId": null,
+  "payload": {
+    "alertType": "BROKER_QUALITY_DROP",
+    "severity": "CRITICAL",
+    "state": "FIRING",
+    "dedupeKey": "BROKER_QUALITY_DROP:VIRTUAL",
+    "subject": { "broker": "VIRTUAL", "market": null, "symbol": null, "pipeline": null, "topic": null, "strategy": null },
+    "observed": { "value": "1.00", "threshold": "0.2", "unit": "RATIO",
+                  "windowStart": "2026-12-14T03:00:00.123Z", "windowEnd": "2026-12-14T03:01:00.123Z" },
+    "message": "VIRTUAL 증권사 주문 실패 급증: 최근 1분 5건 중 5건 실패 (100%, 기준 20%)",
+    "firstSeenAt": "2026-12-14T03:01:00.123Z",
+    "runbook": "docs/architecture/08-데이터-관측.md#10-장애-상황과-대응"
+  }
+}

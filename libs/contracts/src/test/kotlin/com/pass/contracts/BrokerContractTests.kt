@@ -50,6 +50,15 @@ class BrokerContractTests {
         roundTrip<com.pass.contracts.internal.broker.AccountResetResult>("reset", "broker-virtual-server")
         roundTrip<BrokerQuote>("quote", "broker-upbit-server")
         roundTrip<BrokerOrderBook>("orderbook", "broker-upbit-server")
+        roundTrip<com.pass.contracts.internal.trade.StrategyOrderRequest>("strategy-order-request", "trade-server")
+        roundTrip<com.pass.contracts.internal.trade.StrategyOrderResult>("strategy-order-result", "trade-server")
+        roundTrip<com.pass.contracts.internal.market.SubscriptionLeaseRequest>("subscriptions-lease", "market-server")
+        roundTrip<com.pass.contracts.internal.market.SubscriptionLeaseResponse>("subscriptions-lease-result", "market-server")
+        roundTrip<com.pass.contracts.internal.broker.BrokerBars>("bars", "broker-kis-server")
+        roundTrip<com.pass.contracts.internal.market.MarketBars>("bars", "market-server")
+        roundTrip<com.pass.contracts.internal.broker.CorporateActionApplyRequest>("corporate-action-apply", "broker-virtual-server")
+        roundTrip<com.pass.contracts.internal.broker.CorporateActionApplyResult>("corporate-action-apply-result", "broker-virtual-server")
+        roundTrip<com.pass.contracts.internal.broker.AccountCorporateActionsResponse>("corporate-actions", "broker-virtual-server")
     }
 
     @Test
@@ -63,5 +72,9 @@ class BrokerContractTests {
         assertEquals("0.00000001", mapper.readTree(mapper.writeValueAsString(book)).get("bids").get(1).get("quantity").asString())
         val tiny = BrokerPriceLevel.of(java.math.BigDecimal("1E-8"), java.math.BigDecimal("6.74e-05"))
         assertEquals("0.00000001" to "0.0000674", tiny.price to tiny.quantity)
+        // 18단계: bar prices stay plain strings, and the trading day is a plain date (07 A15).
+        val bars = mapper.readValue<com.pass.contracts.internal.market.MarketBars>(ContractExamples.internal("market-server", "bars"))
+        val bar = mapper.readTree(mapper.writeValueAsString(bars)).get("bars").get(0)
+        assertEquals("64448000.5" to "2026-12-12", bar.get("close").asString() to bar.get("tradingDate").asString())
     }
 }

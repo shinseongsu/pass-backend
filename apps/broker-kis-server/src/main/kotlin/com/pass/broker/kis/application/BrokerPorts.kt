@@ -15,6 +15,10 @@ interface BrokerGateway {
 
     /** Current price on the paper connection. [exchange] is required for overseas (NAS, NYS, AMS). */
     fun quote(environment: InvestEnvironment, exchange: String?, symbol: String): BrokerQuote
+
+    /** Daily bars between two days, oldest first (06 6-6 봉, 18단계). [exchange] is required for overseas. */
+    fun dailyBars(environment: InvestEnvironment, exchange: String?, symbol: String, from: java.time.LocalDate, to: java.time.LocalDate):
+        List<com.pass.contracts.internal.broker.PriceBar> = throw BrokerFailure(BrokerErrorCode.INTERVAL_NOT_SUPPORTED)
 }
 
 interface AccountBindings {

@@ -37,4 +37,9 @@ include(
     ":apps:risk-server",
     ":apps:trade-server",
     ":apps:notification-server",
+    ":apps:admin-server",
+    ":apps:strategy-server",
+    ":apps:corporate-action-server",
+    ":apps:insight-server",
+    ":data:flink-jobs",
 )

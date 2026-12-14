@@ -131,6 +131,29 @@ class OrderFlowIntegrationTest {
     }
 
     @Test
+    fun `the strategy entry takes only strategy-server, the owner's signature and a strategy source`() {
+        val (user, account) = user()
+        val source = "strategy:${id()}"
+        val order = body(account, client = "co-${id()}") + mapOf("exchangeCode" to "KRX", "amount" to null, "source" to source)
+        fun internal(who: String?, payload: Map<String, Any?>, caller: String = "strategy-server") =
+            api.call("POST", "/internal/v1/orders", who, payload, caller = caller)
+        assertThat(internal(user, order, caller = "gateway").status).isEqualTo(403)
+        assertThat(internal(user, order + ("source" to "manual")).status).isEqualTo(400)
+        assertThat(internal(user, order + ("environment" to "kr-demo")).status).isEqualTo(403)
+        // Somebody else's signature cannot use this user's account.
+        assertThat(internal(id(), order).status).isEqualTo(404)
+        val first = internal(user, order)
+        assertThat(first.status).isEqualTo(201)
+        assertThat(first.json["status"].asString()).isEqualTo("ACCEPTED")
+        val again = internal(user, order)
+        assertThat(again.status).isEqualTo(200)
+        assertThat(again.json["replayed"].asBoolean()).isTrue()
+        val orderId = first.json["orderId"].asString()
+        assertThat(jdbc.queryForObject("SELECT source FROM orders WHERE id = ?", String::class.java, orderId)).isEqualTo(source)
+        assertThat(doubles.sent[orderId]!!.get()).isEqualTo(1)
+    }
+
+    @Test
     fun `broker paper or live environments, other users' accounts and risk refusals never reach the broker`() {
         val (user, account) = user()
         assertThat(place(user, body(account, environment = "kr-demo")).status).isEqualTo(403)
@@ -158,6 +181,26 @@ class OrderFlowIntegrationTest {
         assertThat(status(orderId)).isEqualTo("ACCEPTED")
         assertThat(doubles.sent[orderId]!!.get()).isEqualTo(1)
         assertThat(jdbc.queryForObject("SELECT ever_unknown FROM orders WHERE id = ?", Boolean::class.java, orderId)).isTrue()
+    }
+
+    @Test
+    fun `operators list UNKNOWN orders and ask again for one, which only queries (12단계)`() {
+        val (user, account) = user()
+        doubles.placeAnswers["051910"] = BrokerAnswer.Unknown
+        val orderId = place(user, body(account, symbol = "051910")).json["orderId"].asString()
+        doubles.storedAnswers[orderId] = BrokerAnswer.Unknown
+        val operator = UuidV7.next().toString()
+        assertThat(api.call("GET", "/internal/v1/admin/orders/unknown", operator, caller = "gateway").status).isEqualTo(403)
+        val list = api.call("GET", "/internal/v1/admin/orders/unknown", operator, caller = "admin-server")
+        assertThat(list.json["orders"].any { it["orderId"].asString() == orderId && it["symbol"].asString() == "051910" }).isTrue()
+        val still = api.call("POST", "/internal/v1/admin/orders/$orderId/recheck", operator, emptyMap<String, Any>(), caller = "admin-server")
+        assertThat(still.json["resolved"].asBoolean()).isFalse()
+        doubles.storedAnswers[orderId] = BrokerAnswer.Accepted(orderId)
+        val done = api.call("POST", "/internal/v1/admin/orders/$orderId/recheck", operator, emptyMap<String, Any>(), caller = "admin-server")
+        assertThat(done.json["status"].asString()).isEqualTo("ACCEPTED")
+        assertThat(doubles.sent[orderId]!!.get()).isEqualTo(1)
+        assertThat(api.call("POST", "/internal/v1/admin/orders/${UuidV7.next()}/recheck", operator, emptyMap<String, Any>(), caller = "admin-server")
+            .status).isEqualTo(404)
     }
 
     @Test

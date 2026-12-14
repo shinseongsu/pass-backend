@@ -51,6 +51,9 @@ class GatewayEndToEndTests {
             registry.add("spring.cloud.gateway.server.webflux.routes[3].id") { "auth-admin" }
             registry.add("spring.cloud.gateway.server.webflux.routes[3].uri") { upstream.baseUrl }
             registry.add("spring.cloud.gateway.server.webflux.routes[3].predicates[0]") { "Path=/admin/v1/auth/**" }
+            registry.add("spring.cloud.gateway.server.webflux.routes[4].id") { "admin" }
+            registry.add("spring.cloud.gateway.server.webflux.routes[4].uri") { upstream.baseUrl }
+            registry.add("spring.cloud.gateway.server.webflux.routes[4].predicates[0]") { "Path=/admin/v1/**" }
         }
     }
 
@@ -204,5 +207,22 @@ class GatewayEndToEndTests {
         val me = send("/admin/v1/auth/me", "GET", "", "Cookie", "pass_admin_at=$operator")
         assertEquals(200, me.statusCode())
         assertEquals("op-1", upstream.seen.last().headers["x-pass-user-id"])
+    }
+
+    @Test
+    fun `admin API takes only operator tokens and gets a masked IP but never the cookie`() {
+        val operator = TestAuth.token(userId = "op-1", sessionId = "op-sid", audience = com.pass.support.authtoken.TokenAudience.ADMIN)
+        error(send("/admin/v1/kill-switch", "GET", "", "Cookie", login), 401, "UNAUTHENTICATED")
+        error(send("/admin/v1/kill-switch/on", "POST", "{}", "Origin", "http://localhost:3000", "Cookie", "pass_admin_at=$operator"),
+            403, "ORIGIN_REJECTED")
+        val ok = send("/admin/v1/kill-switch/on", "POST", "{\"reason\":\"x\"}", "Origin", "http://localhost:3003",
+            "Cookie", "pass_admin_at=$operator", "X-Pass-Client-Ip-Masked", "1.2.3.x")
+        assertEquals(200, ok.statusCode())
+        val seen = upstream.seen.last()
+        assertTrue(seen.signatureValid)
+        assertEquals("op-1", seen.headers["x-pass-user-id"])
+        assertEquals("127.0.0.x", seen.headers["x-pass-client-ip-masked"])
+        assertNull(seen.headers["cookie"])
+        assertNull(seen.headers["x-pass-client-ip"])
     }
 }

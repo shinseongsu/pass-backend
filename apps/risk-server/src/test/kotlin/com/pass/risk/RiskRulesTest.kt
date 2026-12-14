@@ -12,6 +12,8 @@ import com.pass.risk.domain.OrderFacts
 import com.pass.risk.domain.QuoteFacts
 import com.pass.risk.domain.RiskLimits
 import com.pass.risk.domain.RiskRules
+import com.pass.risk.domain.StrategyLimits
+import com.pass.risk.domain.StrategyUsage
 import com.pass.risk.domain.UsageFacts
 import java.math.BigDecimal
 import java.time.Instant
@@ -42,6 +44,22 @@ class RiskRulesTest {
     // 10,000,000 KRW account, 1,000,000 already in 005930, a small gain today, answered a minute ago.
     private val healthy = AccountFacts(BigDecimal("10000000"), BigDecimal("10000"), mapOf("005930" to BigDecimal("1000000")),
         now.minusSeconds(60), stale = false)
+
+    @Test
+    fun `a strategy order also meets the strategy's own amount, count and daily buy limits`() {
+        val strategyLimits = StrategyLimits(BigDecimal("1000000"), 20, BigDecimal("1500000"))
+        fun strategy(count: Int, bought: String) = facts().copy(strategy = StrategyUsage(strategyLimits, count, BigDecimal(bought)))
+        assertNull(RiskRules.refusal(strategy(19, "0")))
+        assertEquals(Code.STRATEGY_DAILY_COUNT_EXCEEDED, RiskRules.refusal(strategy(20, "0")))
+        // 700,000 now + 900,000 earlier > 1,500,000; a sell is never held by the buy amount.
+        assertEquals(Code.STRATEGY_DAILY_AMOUNT_EXCEEDED, RiskRules.refusal(strategy(1, "900000")))
+        val sell = strategy(1, "900000").copy(order = buy.copy(side = Side.SELL))
+        assertNull(RiskRules.refusal(sell))
+        val small = strategy(0, "0").copy(strategy = StrategyUsage(strategyLimits.copy(maxOrderAmountKrw = BigDecimal("500000")), 0, BigDecimal.ZERO))
+        assertEquals(Code.STRATEGY_ORDER_AMOUNT_EXCEEDED, RiskRules.refusal(small))
+        // The account's own count still comes first.
+        assertEquals(Code.DAILY_COUNT_EXCEEDED, RiskRules.refusal(strategy(0, "0").copy(usage = UsageFacts(3, BigDecimal.ZERO))))
+    }
 
     @Test
     fun `buys need a fresh account snapshot, stop at the daily loss and the weight of one symbol (11, 12)`() {

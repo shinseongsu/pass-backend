@@ -7,6 +7,7 @@ import com.pass.risk.application.port.AccountSnapshots
 import com.pass.risk.application.port.QuoteReader
 import com.pass.risk.application.port.ReferenceData
 import com.pass.risk.domain.RiskLimits
+import com.pass.risk.domain.StrategyLimits
 import com.pass.risk.infrastructure.account.AccountSnapshotReader
 import com.pass.risk.infrastructure.instrument.InstrumentReference
 import com.pass.risk.infrastructure.redis.RedisQuoteReader
@@ -36,7 +37,15 @@ data class RiskProperties(
     val provisional: Boolean = true,
     val requireRegularSession: Boolean = true,
     val defaultLimits: Map<Market, Limits> = emptyMap(),
+    val strategyLimits: Strategy = Strategy(),
 ) {
+    /** 05 6-7 STRATEGY 범위 (임시값, T-2 사용자 결정 2026-12-13): 1회 50만 원, 하루 20건, 하루 매수 250만 원 — 계좌 값의 절반. */
+    data class Strategy(
+        val maxOrderAmountKrw: BigDecimal = BigDecimal("500000"),
+        val maxDailyOrderCount: Int = 20,
+        val maxDailyBuyAmountKrw: BigDecimal = BigDecimal("2500000"),
+    )
+
     data class Limits(
         val maxOrderAmountKrw: BigDecimal = BigDecimal.ZERO,
         val maxOrderQty: BigDecimal = BigDecimal.ZERO,
@@ -68,7 +77,7 @@ class RiskConfiguration {
         RiskLimits(l.maxOrderAmountKrw, l.maxOrderQty, l.maxDailyOrderCount, l.maxDailyBuyAmountKrw, l.maxPriceDeviationPct,
             l.quoteMaxAgeSeconds, l.marketOrderBufferPct, l.abnormalRepeatCount, l.abnormalRepeatWindowSeconds, l.maxDailyLossKrw,
             l.maxPositionWeightPct, l.snapshotMaxAgeMinutes, l.minOrderAmountKrw, l.priceDeviationOneSided)
-    }, p.requireRegularSession)
+    }, p.requireRegularSession, p.strategyLimits.let { StrategyLimits(it.maxOrderAmountKrw, it.maxDailyOrderCount, it.maxDailyBuyAmountKrw) })
 
     @Bean
     fun quoteReader(redis: StringRedisTemplate, log: RiskLog): QuoteReader = RedisQuoteReader(redis, log)

@@ -1,0 +1,84 @@
+spring:
+  application:
+    name: insight-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/insight
+    username: insight_app
+    password: ${PASS_DB_INSIGHT_PASSWORD:}
+  mongodb:
+    # 07 C4: filings (원문). The account `insight_app` reads and writes database `insight` only (infra/mongo/init).
+    uri: mongodb://insight_app:${PASS_MONGO_INSIGHT_PASSWORD:}@127.0.0.1:27017/insight?authSource=insight&serverSelectionTimeoutMS=2000
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      username: insight
+      password: ${PASS_REDIS_INSIGHT_PASSWORD:}
+      timeout: 1s
+server:
+  address: 127.0.0.1
+  port: 8093
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # Only these names are read from backend/.env (01-공통-인프라.md 부록 C).
+    allowed:
+      - PASS_DB_INSIGHT_PASSWORD
+      - PASS_DB_INSIGHT_MIGRATOR_PASSWORD
+      - PASS_MONGO_INSIGHT_PASSWORD
+      - PASS_NEO4J_PASSWORD
+      - PASS_REDIS_INSIGHT_PASSWORD
+      - PASS_ELASTIC_URL
+      - PASS_ELASTIC_INSIGHT_PASSWORD
+      - PASS_INSIGHT_DART_API_KEY
+      - PASS_INSIGHT_EDGAR_USER_AGENT
+  insight:
+    # 사용자 결정 2026-12-13 (16단계와 같음): 키가 비어 있으면 DART 수집은 꺼짐(SKIPPED). 값은 사용자가 backend/.env에 넣는다.
+    # DART 하루 한도(약 20,000건)는 corporate-action-server와 같은 키로 나눠 쓴다: list.json은 10분마다 1~몇 쪽.
+    dart:
+      base-url: https://opendart.fss.or.kr
+      api-key: ${PASS_INSIGHT_DART_API_KEY:}
+      viewer-url: https://dart.fss.or.kr/dsaf001/main.do?rcpNo=
+    # User-Agent(이름과 연락처 메일)가 비어 있으면 EDGAR 수집은 꺼짐. 초당 10건 한도를 corporate-action과 나눠 5건(200ms).
+    edgar:
+      www-url: https://www.sec.gov
+      data-url: https://data.sec.gov
+      user-agent: ${PASS_INSIGHT_EDGAR_USER_AGENT:}
+      min-interval: 200ms
+    neo4j:
+      uri: bolt://127.0.0.1:7687
+      username: neo4j
+      password: ${PASS_NEO4J_PASSWORD:}
+    search:
+      url: ${PASS_ELASTIC_URL:http://127.0.0.1:9200}
+      username: insight_app
+      password: ${PASS_ELASTIC_INSIGHT_PASSWORD:}
+    # 수집 (07 C9): 처음 수집은 국내 7일·미국 30일 전부터, 그다음은 커서부터. 회사 정보(company.json)는 한 번에 50곳까지.
+    collect:
+      dart-lookback-days: 7
+      dart-max-pages: 30
+      company-calls-per-run: 50
+      edgar-lookback-days: 30
+      edgar-companies-per-run: 100
+      search-cache-seconds: 300
+      ranking-cache-seconds: 30
+      # 사용자 결정(07 E-3): DART 원문은 재배포하지 않는다 → DART 공시는 제목·회사·날짜·DART 링크만 보이고 글은 검색에만 쓴다.
+      # 보여도 되는지는 사용자 결정 필요(남은작업 17단계). EDGAR(미국 정부 공개 자료)는 글을 보여 준다.
+      text-shown-sources: [EDGAR]
+      # 사용자 결정(07 E-6): 원문 1년 보관. 매일 04:40(서울)에 지난 것을 Mongo·검색·그래프에서 함께 지운다.
+      keep-days: 365
+  internal-api:
+    protected-path-prefixes: [/internal/, /api/]
+    allowed-callers:
+      - pattern: /api/**
+        callers: [gateway]
+      - pattern: /internal/v1/admin/**
+        callers: [admin-server]
+    targets:
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 500ms
+        read-timeout: 5s
+        get-retries: 1

@@ -65,6 +65,11 @@ class MarketConfiguration {
                      pairs: CryptoPairService) =
         QuoteService(feeds, store, settings, properties.reuseFor, clock, log, pairs::known)
 
+    /** 04 6.3 과거 봉 (18단계): sources allowed for the user's own calculations. */
+    @Bean
+    fun barService(feeds: List<com.pass.market.application.BarFeed>, settings: SourceSettings, log: MarketLog) =
+        com.pass.market.application.BarService(feeds, settings, log)
+
     @Bean
     fun orderBookService(feeds: List<OrderBookFeed>, settings: SourceSettings, properties: MarketProperties, clock: Clock, log: MarketLog) =
         OrderBookService(feeds, settings, properties.orderBookReuseFor, clock, log)

@@ -4,6 +4,7 @@ import com.pass.contracts.internal.risk.RiskCheckRequest
 import com.pass.contracts.internal.risk.RiskCheckResult
 import com.pass.contracts.internal.risk.RiskDecision
 import com.pass.contracts.internal.risk.RiskRejectCodes
+import com.pass.contracts.internal.trade.StrategySources
 import com.pass.core.InvestEnvironment
 import com.pass.core.Market
 import com.pass.core.OrderType
@@ -21,6 +22,7 @@ import com.pass.risk.domain.LimitReservation
 import com.pass.risk.domain.OrderFacts
 import com.pass.risk.domain.RiskCheckRecord
 import com.pass.risk.domain.RiskRules
+import com.pass.risk.domain.StrategyUsage
 import com.pass.risk.domain.UsageFacts
 import com.pass.risk.domain.UsageKey
 import com.pass.support.logging.TraceIds
@@ -74,7 +76,7 @@ class RiskCheckService(
     }
 
     /** Everything outside the database, read once per check. */
-    private class Gathered(val facts: (Boolean, UsageFacts) -> CheckFacts, val inputs: Map<String, Any?>, val tradeDate: LocalDate,
+    private class Gathered(val facts: (Boolean, UsageFacts, StrategyUsage?) -> CheckFacts, val inputs: Map<String, Any?>, val tradeDate: LocalDate,
                            val keys: List<UsageKey>, val limits: com.pass.risk.domain.RiskLimits, val accountAsOf: java.time.Instant?)
 
     private fun gather(user: String, request: RiskCheckRequest): Gathered {
@@ -95,8 +97,8 @@ class RiskCheckService(
             "instrument" to instrument.toString(), "limits" to limit, "checkedAt" to now.toString(),
             "accountAsOf" to account?.asOf?.toString(), "accountStale" to account?.stale, "dailyPnlKrw" to account?.dailyPnlKrw?.toPlainString(),
             "totalAssetKrw" to account?.totalKrw?.toPlainString())
-        return Gathered({ killOn, used -> CheckFacts(order, killOn, session, quote, fx, used, limit, now, requireSession, instrument,
-            account, request.symbol) },
+        return Gathered({ killOn, used, strategy -> CheckFacts(order, killOn, session, quote, fx, used, limit, now, requireSession, instrument,
+            account, request.symbol, strategy) },
             inputs, tradeDate(request.market, now), usageKeys(request, tradeDate(request.market, now)), limit, account?.asOf)
     }
 
@@ -112,11 +114,15 @@ class RiskCheckService(
             clock.instant().minusSeconds(window))
         // 12번 adds this symbol's buys the snapshot does not show yet, counted under the same row lock as 13번.
         val pending = gathered.accountAsOf?.let { reservations.pendingBuyKrw(request.accountId, request.symbol, it) } ?: BigDecimal.ZERO
-        val facts = gathered.facts(killOn, UsageFacts(all.orderCount, all.buyAmountKrw, same, pending))
+        // 6-7 STRATEGY 줄 (11단계): the strategy's own row, locked with ALL above, now part of the decision.
+        val strategyRow = rows.firstOrNull { it.key.scope.startsWith("STRATEGY:") }
+        val strategyUsage = strategyRow?.let { StrategyUsage(settings.strategyLimits, it.orderCount, it.buyAmountKrw) }
+        val facts = gathered.facts(killOn, UsageFacts(all.orderCount, all.buyAmountKrw, same, pending), strategyUsage)
         val refusal = RiskRules.refusal(facts)
         val amount = facts.quote?.let { RiskRules.amountKrw(facts.order, it.price, facts.fxToKrw, facts.limits) }
         val inputs = gathered.inputs + mapOf("usedOrderCount" to all.orderCount, "usedBuyAmountKrw" to all.buyAmountKrw.toPlainString(),
-            "sameOrdersInWindow" to same, "pendingBuyKrw" to pending.toPlainString())
+            "sameOrdersInWindow" to same, "pendingBuyKrw" to pending.toPlainString(),
+            "strategyOrderCount" to strategyUsage?.orderCount, "strategyBuyAmountKrw" to strategyUsage?.buyAmountKrw?.toPlainString())
         if (refusal == null) {
             val held = amount!!
             reservations.insert(LimitReservation(request.orderId, user, request.accountId, gathered.tradeDate, keys.joinToString(",") { it.scope },
@@ -145,7 +151,7 @@ class RiskCheckService(
             row.rejectCode?.let(RiskRules::message), row.createdAt, replayed = true)
     }
 
-    /** ALL, plus STRATEGY:<name> for strategy orders (05 6-8). */
+    /** ALL, plus STRATEGY:<strategy ID> for strategy orders (05 6-8, source `strategy:<UUID>`). */
     private fun usageKeys(request: RiskCheckRequest, date: LocalDate): List<UsageKey> =
         listOf(UsageKey(request.accountId, date, "ALL")) + if (request.source.startsWith("strategy:"))
             listOf(UsageKey(request.accountId, date, "STRATEGY:${request.source.removePrefix("strategy:")}")) else emptyList()
@@ -163,6 +169,8 @@ object RiskRequestCheck {
         fun bad(): Nothing = throw RiskRequestRefused(400, "INVALID_REQUEST")
         if (!uuid.matches(request.orderId) || !uuid.matches(request.accountId) || request.kind != "NEW") bad()
         if (!code.matches(request.symbol) || !code.matches(request.exchange) || request.source.length > 64) bad()
+        // manual, or strategy:<strategy ID> (07 A6): the STRATEGY:<id> usage row must be one strategy, not free text.
+        if (request.source != "manual" && !StrategySources.PATTERN.matches(request.source)) bad()
         // C-2: a crypto market buy names an amount and no quantity; every other order a positive quantity and no amount.
         val byAmount = request.market == Market.CRYPTO && request.orderType == OrderType.MARKET && request.side == Side.BUY
         if (byAmount && (request.quantity.signum() != 0 || (request.orderAmount?.signum() ?: 0) <= 0)) bad()

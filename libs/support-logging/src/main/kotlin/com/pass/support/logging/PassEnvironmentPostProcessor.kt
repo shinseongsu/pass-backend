@@ -67,13 +67,25 @@ class PassEnvironmentPostProcessor(logFactory: DeferredLogFactory) : Environment
         const val OTLP_ENDPOINT = "PASS_OTLP_ENDPOINT"
 
         /**
-         * Spans go to Jaeger over OTLP only when [OTLP_ENDPOINT] is set (01 11.2, e.g. `http://127.0.0.1:4318/v1/traces`;
+         * Spans (and, from 15단계, logs) go over OTLP only when [OTLP_ENDPOINT] is set (01 11.2, e.g. `http://127.0.0.1:4318/v1/traces`;
          * `pnpm dev` sets it when the observe profile's Jaeger is listening). Without it the exporter is off, so a server
          * never retries a missing collector. Trace IDs in logs and `traceparent` headers work either way.
          */
         fun tracingExport(endpoint: String?): Map<String, Any> =
-            if (endpoint.isNullOrBlank()) mapOf("management.tracing.export.otlp.enabled" to "false")
-            else mapOf("management.tracing.export.otlp.enabled" to "true", "management.opentelemetry.tracing.export.otlp.endpoint" to endpoint)
+            if (endpoint.isNullOrBlank()) {
+                mapOf("management.tracing.export.otlp.enabled" to "false", "management.logging.export.otlp.enabled" to "false")
+            } else {
+                mapOf("management.tracing.export.otlp.enabled" to "true", "management.opentelemetry.tracing.export.otlp.endpoint" to endpoint,
+                    "management.logging.export.otlp.enabled" to "true", "management.opentelemetry.logging.export.otlp.endpoint" to logsEndpoint(endpoint))
+            }
+
+        /**
+         * 15단계: logs go to the same OTLP receiver as spans (the ClickStack collector on 4318, 08 11.6), at its logs path.
+         * PASS_OTLP_ENDPOINT keeps its spans form `http://127.0.0.1:4318/v1/traces`.
+         */
+        fun logsEndpoint(tracesEndpoint: String): String =
+            if (tracesEndpoint.endsWith("/v1/traces")) tracesEndpoint.removeSuffix("/v1/traces") + "/v1/logs"
+            else tracesEndpoint.trimEnd('/') + "/v1/logs"
         /** Names every server may read (01-공통-인프라.md 부록 C, "모든 서버" rows). */
         val COMMON_ALLOWED = setOf("PASS_INTERNAL_API_SECRET", "PASS_OTLP_ENDPOINT")
 

@@ -41,7 +41,14 @@ class KisFakeQuoteController(private val state: FakeBrokerState) {
                 "last" to move(base, 4).toPlainString(), "tvol" to "${minute() * 11 % 500_000}")
         }
 
-    private fun answer(path: String, trId: String, rawHeaders: Map<String, String>, output: () -> Map<String, String>?): ResponseEntity<Any> {
+    private fun answer(path: String, trId: String, rawHeaders: Map<String, String>, output: () -> Map<String, String>?): ResponseEntity<Any> =
+        respond(path, trId, rawHeaders) { output()?.let { "output" to it } }
+
+    /** The same checks and scenarios for list answers (`output2`, 18단계 기간별시세). */
+    internal fun answerList(path: String, trId: String, rawHeaders: Map<String, String>, rows: () -> List<Map<String, String>>?): ResponseEntity<Any> =
+        respond(path, trId, rawHeaders) { rows()?.let { "output2" to it } }
+
+    private fun respond(path: String, trId: String, rawHeaders: Map<String, String>, output: () -> Pair<String, Any>?): ResponseEntity<Any> {
         state.record(path)
         val headers = rawHeaders.mapKeys { it.key.lowercase() }
         val scenario = state.take(path)
@@ -52,12 +59,12 @@ class KisFakeQuoteController(private val state: FakeBrokerState) {
         }
         if (headers["tr_id"] != trId) return ResponseEntity.ok(KisBalanceBodies.rejected("FAKE0402", "가짜 증권사: TR_ID 오류"))
         if (scenario?.name == ScenarioName.REJECT) return ResponseEntity.ok(KisBalanceBodies.rejected(scenario.msgCd, "가짜 증권사: 거절 흉내"))
-        val body = output() ?: return ResponseEntity.ok(KisBalanceBodies.rejected("FAKE0400", "가짜 증권사: 시장·종목 코드 오류"))
+        val (name, body) = output() ?: return ResponseEntity.ok(KisBalanceBodies.rejected("FAKE0400", "가짜 증권사: 시장·종목 코드 오류"))
         return ResponseEntity.ok().header("tr_id", trId)
-            .body(mapOf("rt_cd" to "0", "msg_cd" to "FAKE0000", "msg1" to "가짜 증권사: 정상 처리", "output" to body))
+            .body(mapOf("rt_cd" to "0", "msg_cd" to "FAKE0000", "msg1" to "가짜 증권사: 정상 처리", name to body))
     }
 
-    private fun base(symbol: String, low: Int, high: Int, scale: Int): BigDecimal {
+    internal fun base(symbol: String, low: Int, high: Int, scale: Int): BigDecimal {
         val spread = Math.floorMod(symbol.hashCode(), high - low) + low
         return BigDecimal(spread).setScale(scale, RoundingMode.UNNECESSARY)
     }

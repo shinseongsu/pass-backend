@@ -41,7 +41,14 @@ class PlaceOrderService(
     private val log: TradeLog,
     private val clock: Clock,
 ) {
-    fun place(userId: String?, request: NewOrderRequest): OrderView {
+    /** A screen order: the source is always `manual` (05 6-1). */
+    fun place(userId: String?, request: NewOrderRequest): OrderView = place(userId, request, "manual")
+
+    /**
+     * Same path for every source. [source] is `manual` or, from the internal entry, `strategy:<strategy ID>` (07 A6): the
+     * signed user is the strategy's owner, so the account, environment and limits are checked exactly as for the screen.
+     */
+    fun place(userId: String?, request: NewOrderRequest, source: String): OrderView {
         val user = userId ?: throw TradeFailure(401, "LOGIN_REQUIRED", "로그인이 필요합니다.")
         readiness.require()
         val environment = try {
@@ -50,13 +57,13 @@ class PlaceOrderService(
             log.error("order.live.blocked", "environment" to request.environment?.take(16), "where" to "trade")
             throw failure
         }
-        val draft = OrderRules.draft(user, request, environment, "manual")
+        val draft = OrderRules.draft(user, request, environment, source)
         replay(draft)?.let { return it }
         val account = accounts.accountsOf(user).firstOrNull { it.accountId == draft.accountId }
             ?: throw TradeFailure(404, "ACCOUNT_NOT_FOUND", "계좌를 찾을 수 없습니다.")
         if (account.environment != draft.environment) throw TradeFailure(403, "LIVE_ORDER_FORBIDDEN", "계좌의 투자 환경과 주문 환경이 다릅니다.")
         log.info("order.request.received", "clientOrderId" to draft.clientOrderId, "accountId" to draft.accountId,
-            "market" to draft.market.name, "orderType" to draft.orderType.name)
+            "market" to draft.market.name, "orderType" to draft.orderType.name, "source" to draft.source)
         val type = instruments.typeOf(draft.exchange, draft.symbol)
         if (type == null) log.warn("order.instrument.type.unknown", "clientOrderId" to draft.clientOrderId, "symbol" to draft.symbol)
         val order = try {

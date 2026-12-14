@@ -1,0 +1,8 @@
+{
+  "orderId": "0193a1f2-7c00-7000-8000-000000000201",
+  "clientOrderId": "co-0193a1f2-7c00-7000-8000-000000000011",
+  "status": "REJECTED",
+  "rejectKind": "RISK_REJECTED",
+  "rejectCode": "STRATEGY_DAILY_COUNT_EXCEEDED",
+  "replayed": false
+}

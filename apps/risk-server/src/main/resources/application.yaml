@@ -82,6 +82,13 @@ pass:
         max-daily-loss-krw: "300000"
         max-position-weight-pct: "30"
         snapshot-max-age-minutes: 5
+    # 05 6-7 STRATEGY 범위: one strategy on one account per day. 사용자 결정 2026-12-13 (아키텍처 T-2): half of the account
+    # values (1회 50만 원·하루 매수 250만 원), so a strategy reaches its own limit first; strategy also turns a strategy off
+    # on the account limit codes. 20 a day as before.
+    strategy-limits:
+      max-order-amount-krw: "500000"
+      max-daily-order-count: 20
+      max-daily-buy-amount-krw: "2500000"
     # Regular session only (05 14장 3번). application-local.yml turns this off for the fake broker. Never applies to CRYPTO.
     require-regular-session: true
   internal-api:

@@ -127,6 +127,39 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    fun `turning a strategy on takes the password again, a one-time token for that one strategy, used once`() {
+        val client = SignedClient(port, secret)
+        client.post("/api/v1/auth/signup", """{"email":"stepup@example.com","password":"correct horse battery","displayName":"재확인",
+            "agreements":[{"code":"SERVICE","version":"2026-12-08","agreed":true},{"code":"PRIVACY","version":"2026-12-08","agreed":true}]}""")
+        client.post("/api/v1/auth/email/verify", """{"token":"${linkToken()}"}""")
+        val userId = json.readTree(client.post("/api/v1/auth/login", """{"email":"stepup@example.com","password":"correct horse battery"}""")
+            .body()).path("user").path("id").asString()
+        val strategy = "0193a1f2-7c00-7000-8000-000000000011"
+        val wrong = client.post("/api/v1/auth/step-up", """{"password":"wrong password!!","purpose":"STRATEGY_ENABLE","target":"$strategy"}""")
+        assertThat(wrong.statusCode() to json.readTree(wrong.body()).path("code").asString()).isEqualTo(401 to "STEP_UP_FAILED")
+        assertThat(client.post("/api/v1/auth/step-up", """{"password":"correct horse battery","purpose":"ORDER","target":"$strategy"}""").statusCode())
+            .isEqualTo(400)
+        val issued = client.post("/api/v1/auth/step-up", """{"password":"correct horse battery","purpose":"STRATEGY_ENABLE","target":"$strategy"}""")
+        assertThat(issued.statusCode()).isEqualTo(200)
+        val token = json.readTree(issued.body()).path("stepUpToken").asString()
+        assertThat(redisTemplate.keys("auth:stepup:*").none { it.endsWith(token) }).isTrue()
+        val strategyServer = SignedClient(port, secret, caller = "strategy-server").apply { user = userId }
+        fun consume(target: String) = strategyServer.post("/internal/v1/auth/step-up/consume",
+            """{"token":"$token","purpose":"STRATEGY_ENABLE","target":"$target"}""").statusCode()
+        // Only strategy-server may use it, and once.
+        assertThat(SignedClient(port, secret, caller = "trade-server").apply { user = userId }
+            .post("/internal/v1/auth/step-up/consume", """{"token":"$token","purpose":"STRATEGY_ENABLE","target":"$strategy"}""").statusCode())
+            .isEqualTo(403)
+        assertThat(consume(strategy)).isEqualTo(200)
+        assertThat(consume(strategy)).isEqualTo(409)
+        // A token for one strategy does not turn on another one (and is spent by trying).
+        val second = json.readTree(client.post("/api/v1/auth/step-up",
+            """{"password":"correct horse battery","purpose":"STRATEGY_ENABLE","target":"$strategy"}""").body()).path("stepUpToken").asString()
+        assertThat(strategyServer.post("/internal/v1/auth/step-up/consume",
+            """{"token":"$second","purpose":"STRATEGY_ENABLE","target":"0193a1f2-7c00-7000-8000-000000000012"}""").statusCode()).isEqualTo(409)
+    }
+
+    @Test
     fun `five wrong passwords lock the account in MySQL even though the request failed`() {
         val client = SignedClient(port, secret)
         client.post("/api/v1/auth/signup", """{"email":"lock@example.com","password":"correct horse battery","displayName":"잠금",

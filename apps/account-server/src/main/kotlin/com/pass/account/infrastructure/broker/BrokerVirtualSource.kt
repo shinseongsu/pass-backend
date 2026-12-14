@@ -44,6 +44,11 @@ class BrokerVirtualSource(private val broker: InternalClient) : VirtualAccountSo
         broker.get<VirtualOrdersResponse>("/internal/v1/broker/accounts/${segment(accountId)}/orders").orders
     }
 
+    override fun corporateActions(accountId: String) = call {
+        broker.get<com.pass.contracts.internal.broker.AccountCorporateActionsResponse>(
+            "/internal/v1/broker/accounts/${segment(accountId)}/corporate-actions").entries
+    }
+
     /** 결정 C3: one order of the account, or null when broker-virtual says `ORDER_NOT_FOUND` (the account itself is the user's). */
     fun order(accountId: String, orderId: String): VirtualOrderView? {
         val path = "/internal/v1/broker/accounts/${segment(accountId)}/orders"

@@ -22,6 +22,14 @@ class LogMaskingTests {
     }
 
     @Test
+    fun `e-mail addresses and personal field names are masked (08 4_2-2)`() {
+        val text = LogMasking.mask("message", "signup refused for user.name+x@example.co.kr from client") as String
+        assertFalse(text.contains("example.co.kr"))
+        assertTrue(text.startsWith("signup refused for ***"))
+        for (name in listOf("email", "phone", "ipAddress", "userAgent")) assertEquals(LogMasking.MASK, LogMasking.mask(name, "v"))
+    }
+
+    @Test
     fun `request paths with ids are kept, sensitive names are still masked`() {
         val path = "/internal/v1/broker/accounts/01936f5e-0000-7000-8000-00000000a001/balance"
         assertEquals(path, LogMasking.mask("uri", path))

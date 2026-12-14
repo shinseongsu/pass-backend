@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: corporate-action-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/corporate_action
+    username: corporate_action_app
+    password: ${PASS_DB_CORPORATE_ACTION_PASSWORD:}
+server:
+  address: 127.0.0.1
+  port: 8092
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # Only these names are read from backend/.env (01-공통-인프라.md 부록 C).
+    allowed:
+      - PASS_DB_CORPORATE_ACTION_PASSWORD
+      - PASS_DB_CORPORATE_ACTION_MIGRATOR_PASSWORD
+      - PASS_INSIGHT_DART_API_KEY
+      - PASS_INSIGHT_EDGAR_USER_AGENT
+  kafka:
+    cleanup:
+      tables: [outbox]
+  corporate-action:
+    # 사용자 결정 2026-12-13: 키가 비어 있으면 DART 수집은 꺼짐. 값은 사용자가 backend/.env에 넣는다(코드에서 읽지 않음).
+    dart:
+      base-url: https://opendart.fss.or.kr
+      api-key: ${PASS_INSIGHT_DART_API_KEY:}
+    # User-Agent(이름과 연락처 메일)가 비어 있으면 EDGAR 수집은 꺼짐 (SEC 요청 규칙). 초당 10건 한도를 insight와 나눠 5건(200ms).
+    edgar:
+      www-url: https://www.sec.gov
+      data-url: https://data.sec.gov
+      user-agent: ${PASS_INSIGHT_EDGAR_USER_AGENT:}
+      min-interval: 200ms
+    # 최근 며칠 공시를 볼지. 같은 공시는 source_key로 한 번만 저장된다.
+    lookback-days: 90
+    # 하루 한 번 장 마감 뒤(서울) 수집. 반영(배당 권리·지급, 분할)은 1분마다 확인 — 같은 단계를 다시 보내도 broker-virtual이 한 번만 반영.
+    collect-cron: "0 30 18 * * *"
+    apply-every: 1m
+  internal-api:
+    protected-path-prefixes: [/internal/]
+    allowed-callers:
+      - pattern: /internal/v1/admin/**
+        callers: [admin-server]
+    targets:
+      broker-virtual-server:
+        base-url: http://127.0.0.1:8094
+        connect-timeout: 500ms
+        read-timeout: 30s
+        get-retries: 1
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 500ms
+        read-timeout: 2s
+        get-retries: 1

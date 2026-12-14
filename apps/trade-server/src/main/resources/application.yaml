@@ -25,11 +25,14 @@ pass:
     stuck-after: 60s
     absent-after: 5m
   internal-api:
-    # /api/** only through the gateway (signed). No internal order entry yet (strategy-server, 11단계).
+    # /api/** only through the gateway (signed). The internal order entry (05 6-6, 07 A6) only from strategy-server,
+    # signed with the strategy owner's user ID.
     protected-path-prefixes: [/internal/, /api/]
     allowed-callers:
       - pattern: /api/**
         callers: [gateway]
+      - pattern: /internal/v1/orders
+        callers: [strategy-server]
       - pattern: /internal/v1/admin/**
         callers: [admin-server]
     targets:

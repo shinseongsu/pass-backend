@@ -1,0 +1,32 @@
+# gold (08 6장): marts that may be shown in Superset (Trino user `superset` reads gold only, 4.2-1). No user id,
+# account id, e-mail or per-account price (no_sensitive_columns checks the column names).
+version: 2
+
+models:
+  - name: trading_daily
+    data_tests:
+      - unique_columns: {arguments: {columns: ['trading_date', 'market', 'currency']}}
+    columns:
+      - name: trading_date
+        data_tests: [not_null]
+      - name: fills
+        data_tests: [not_null]
+  - name: orders_daily
+    data_tests:
+      - unique_columns: {arguments: {columns: ['trading_date', 'market', 'status']}}
+    columns:
+      - name: orders
+        data_tests: [not_null]
+  - name: users_daily
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+      - name: total_users
+        data_tests: [not_null]
+  - name: market_bar_1d
+    data_tests:
+      - unique_columns: {arguments: {columns: ['trading_date', 'market', 'symbol', 'source_id']}}
+    columns:
+      - name: visibility
+        data_tests:
+          - accepted_values: {arguments: {values: ['SHARED']}}

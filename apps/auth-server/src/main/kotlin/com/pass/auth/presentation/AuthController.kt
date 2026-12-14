@@ -30,6 +30,7 @@ class AuthController(
     private val passwords: PasswordService,
     private val profiles: ProfileService,
     private val terms: TermsCatalog,
+    private val stepUps: com.pass.auth.application.StepUpService,
     private val cookies: AuthCookies,
     private val clock: Clock,
 ) {
@@ -92,6 +93,15 @@ class AuthController(
         passwords.change(principal(request), body.currentPassword, body.newPassword)
         return ResponseEntity.noContent().build()
     }
+
+    /**
+     * 1회용 재확인 (02 6.2): the password again for one action on one target (`STRATEGY_ENABLE` + strategy ID, 사용자 결정
+     * 2026-12-13). The answer's token goes with that one request as `X-Step-Up-Token`; it works once within 2 minutes.
+     */
+    @PostMapping("/step-up")
+    fun stepUp(@RequestBody body: StepUpRequest, request: HttpServletRequest): ResponseEntity<com.pass.auth.application.IssuedStepUp> =
+        ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
+            .body(stepUps.issue(principal(request), body.password, body.purpose, body.target))
 
     @PostMapping("/password/reset-request")
     fun requestReset(@RequestBody body: EmailRequest): ResponseEntity<AcceptedResponse> {

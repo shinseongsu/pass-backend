@@ -30,7 +30,10 @@ class TierRulesTests {
         val allowed = (config["allowed-callers"] as List<Map<String, Any?>>?).orEmpty().flatMap { rule ->
             (rule["callers"] as List<String>).map { Call(it, app.name, rule["pattern"] as String, "${app.name} allowed-callers") }
         }
-        val targets = (config["targets"] as Map<String, Any?>?).orEmpty().keys.map { Call(app.name, it, "*", "${app.name} targets") }
+        // A target key may be a second name for a server (`server:`, e.g. `market-bars`); the server is what counts.
+        val targets = (config["targets"] as Map<String, Any?>?).orEmpty().map { (key, value) ->
+            Call(app.name, ((value as Map<String, Any?>?)?.get("server") as String?) ?: key, "*", "${app.name} targets")
+        }
         allowed + targets
     }
 
@@ -59,6 +62,39 @@ class TierRulesTests {
         }
         assertEquals(emptyList(), wrong)
         assertTrue(apps.any { admitted(it, brokerOrders.first()) == listOf(ServerName.TRADE.id) }, "no broker order rule was read")
+        // 11단계 (07 A6): trade's strategy entry admits strategy-server alone, signed with the strategy owner's user ID.
+        assertEquals(listOf(ServerName.STRATEGY.id), admitted(apps.single { it.name == ServerName.TRADE.id }, "/internal/v1/orders"))
+    }
+
+    /** 아키텍처 T-13: the other one-caller paths of 11·18단계 — step-up consume, the quote lease, past bars, broker bars. */
+    @Test
+    fun `strategy-only and market-only paths admit exactly that one caller`() {
+        val expected = listOf(
+            Triple("auth-server", "/internal/v1/auth/step-up/consume", ServerName.STRATEGY.id),
+            Triple("market-server", "/internal/v1/market/subscriptions/strategy/strategy-server", ServerName.STRATEGY.id),
+            Triple("market-server", "/internal/v1/market/bars/DOMESTIC/005930", ServerName.STRATEGY.id),
+            Triple("broker-kis-server", "/internal/v1/broker/bars/DOMESTIC/005930", ServerName.MARKET.id),
+            Triple("broker-upbit-server", "/internal/v1/broker/bars/CRYPTO/KRW-BTC", ServerName.MARKET.id),
+        )
+        val wrong = expected.map { (server, path, only) -> "$server $path" to (admitted(apps.single { it.name == server }, path) to only) }
+            .filter { (_, pair) -> pair.first != listOf(pair.second) }
+        assertEquals(emptyList(), wrong)
+    }
+
+    /** 12단계 (02 6.3): every operator path behind admin-server admits admin-server alone, and admin-server itself only the gateway. */
+    @Test
+    fun `operator admin paths admit only admin-server, and admin-server only the gateway`() {
+        val expected = listOf(
+            "risk-server" to "/internal/v1/admin/risk/limits", "trade-server" to "/internal/v1/admin/orders/unknown",
+            "trade-server" to "/internal/v1/admin/orders/x/recheck", "broker-virtual-server" to "/internal/v1/broker/admin/holds",
+            "broker-virtual-server" to "/internal/v1/broker/admin/accounts/x/release-hold", "market-server" to "/internal/v1/admin/market/status",
+            "instrument-server" to "/internal/v1/admin/premarket/DOMESTIC", "auth-server" to "/internal/v1/auth/operators/otp-check",
+            "strategy-server" to "/internal/v1/admin/strategies/x/disable",
+        )
+        val wrong = expected.map { (server, path) -> "$server $path" to admitted(apps.single { it.name == server }, path) }
+            .filter { (_, callers) -> callers != listOf(ServerName.ADMIN.id) }
+        assertEquals(emptyList(), wrong)
+        assertEquals(listOf(ServerName.GATEWAY.id), admitted(apps.single { it.name == ServerName.ADMIN.id }, "/admin/v1/kill-switch/off"))
     }
 
     /** 결정 A4: notification reads one instrument's name only — never order rules, ticks, calendar or hand entry (보안 9회차). */

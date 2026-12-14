@@ -38,6 +38,16 @@ interface LimitOverrides {
     fun of(scopes: List<String>): List<Pair<String, BigDecimal>>
 }
 
+/** `risk_limit` as operators see and change it (02 6.3). Callers run inside a transaction; [lock] reads `FOR UPDATE`. */
+interface LimitAdminStore {
+    fun all(): List<com.pass.risk.domain.LimitOverride>
+    fun lock(scope: String, key: String): com.pass.risk.domain.LimitOverride?
+    /** Inserts the row, or updates value and `enabled` and adds 1 to its version. */
+    fun write(scope: String, key: String, value: BigDecimal, enabled: Boolean)
+    /** One insert-only `risk_limit_history` line. */
+    fun history(scope: String, key: String, before: BigDecimal?, after: BigDecimal?, changedBy: String, reason: String, traceId: String?)
+}
+
 /** Callers run inside a transaction. `lock*` reads `FOR UPDATE`; [KillSwitchStore.shared] reads `FOR SHARE` (05 6-8). */
 interface KillSwitchStore {
     fun shared(scopes: List<String>): List<KillSwitch>

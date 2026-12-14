@@ -91,6 +91,25 @@ class OperatorFlowIntegrationTest {
     }
 
     @Test
+    fun `a right OTP for a risky action clears the earlier wrong ones, so mistakes on different days never add up to a lock`() {
+        admin.create("ops-step", "운영자", "operator password 1")
+        val operatorId = jdbc.queryForObject("SELECT id FROM operator_account WHERE login_id = 'ops-step'", String::class.java)!!
+        val adminServer = SignedClient(port, secret, caller = "admin-server").apply { user = operatorId }
+        fun check(otp: String) = adminServer.post("/internal/v1/auth/operators/otp-check", """{"otp":"$otp"}""").statusCode()
+        fun failures() = jdbc.queryForObject("SELECT failed_count FROM operator_account WHERE id = ?", Int::class.java, operatorId)
+        assertThat((1..3).map { check("000000") }).containsOnly(403)
+        assertThat(failures()).isEqualTo(3)
+        assertThat(check(otp("ops-step"))).isEqualTo(200)
+        assertThat(failures()).isZero()
+        // Four more mistakes would have been the fifth without the reset; the operator stays usable.
+        assertThat((1..4).map { check("000000") }).containsOnly(403)
+        assertThat(jdbc.queryForObject("SELECT status FROM operator_account WHERE id = ?", String::class.java, operatorId)).isEqualTo("ACTIVE")
+        // Only admin-server may ask.
+        assertThat(SignedClient(port, secret, caller = "trade-server").apply { user = operatorId }
+            .post("/internal/v1/auth/operators/otp-check", """{"otp":"000000"}""").statusCode()).isEqualTo(403)
+    }
+
+    @Test
     fun `five failures lock the operator in MySQL until the local command`() {
         admin.create("ops-lock", "운영자", "operator password 1")
         val browser = SignedClient(port, secret)

@@ -112,6 +112,14 @@ class BrokerVirtualController(
     @PostMapping("/admin/ledger-check")
     fun ledgerCheck(@RequestParam market: Market): LedgerRun = reconciler.run(market)
 
+    /** Accounts whose new orders are stopped by a ledger difference (12단계 관리자 화면), admin only. */
+    @GetMapping("/admin/holds")
+    fun holds(): Map<String, Any> = mapOf("holds" to reconciler.holds())
+
+    /** Lifts one account's hold only if its ledger matches again now (409 `LEDGER_STILL_MISMATCHED` otherwise), admin only. */
+    @PostMapping("/admin/accounts/{accountId}/release-hold")
+    fun releaseHold(@PathVariable accountId: String) = reconciler.release(accountId)
+
     @ExceptionHandler(VirtualRequestRefused::class)
     fun refused(failure: VirtualRequestRefused): ResponseEntity<InternalProblem> = InternalProblems.response(failure.status, failure.code)
 

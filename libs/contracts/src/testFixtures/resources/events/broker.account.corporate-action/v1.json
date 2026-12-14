@@ -1,0 +1,8 @@
+{"eventId": "01a2b0e2-5c1d-7a10-8a3b-1c2d3e4f5a71", "eventType": "broker.account.corporate-action", "schemaVersion": 1,
+ "aggregateId": "01a2a0e0-0000-7000-8000-00000000a001", "aggregateVersion": 2, "occurredAt": "2026-12-30T00:01:00.123456Z",
+ "producer": "broker-virtual-server", "environment": "kr-virtual", "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3c",
+ "payload": {"userId": "01a2a0e0-0000-7000-8000-0000000000b1", "accountId": "01a2a0e0-0000-7000-8000-00000000a001",
+  "market": "DOMESTIC", "environment": "kr-virtual", "currency": "KRW", "actionId": "01a2b0e0-0000-7000-8000-0000000ca001",
+  "actionType": "CASH_DIVIDEND", "kind": "DIVIDEND_PAID", "symbol": "005930", "exchange": "KRX", "quantityBefore": "10",
+  "quantityAfter": null, "cashPerShare": "361", "grossAmount": "3610", "taxAmount": "550", "netAmount": "3060",
+  "fractionCash": null, "averagePriceAfter": null, "payDate": "2026-12-30", "occurredAt": "2026-12-30T00:01:00.123456Z"}}

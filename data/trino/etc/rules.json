@@ -1,0 +1,26 @@
+{
+  "catalogs": [
+    {"user": "pass_admin", "catalog": "(iceberg|system)", "allow": "read-only"},
+    {"user": "superset", "catalog": "iceberg", "allow": "read-only"},
+    {"user": "dbt", "catalog": "iceberg_dbt", "allow": "all"},
+    {"user": "maintenance", "catalog": "iceberg_maintain", "allow": "all"},
+    {"user": "(dbt|maintenance|superset)", "catalog": "system", "allow": "read-only"},
+    {"catalog": ".*", "allow": "none"}
+  ],
+  "schemas": [
+    {"user": "pass_admin", "catalog": "(iceberg|system)", "schema": ".*", "owner": false},
+    {"user": "superset", "catalog": "iceberg", "schema": "gold", "owner": false},
+    {"user": "dbt", "catalog": "iceberg_dbt", "schema": "(silver|gold)", "owner": true},
+    {"user": "dbt", "catalog": "iceberg_dbt", "schema": "bronze", "owner": false},
+    {"user": "maintenance", "catalog": "iceberg_maintain", "schema": "(bronze|silver|gold)", "owner": false},
+    {"user": "(dbt|maintenance|superset)", "catalog": "system", "schema": "(metadata|jdbc|information_schema)", "owner": false}
+  ],
+  "tables": [
+    {"user": "pass_admin", "catalog": "(iceberg|system)", "privileges": ["SELECT"]},
+    {"user": "superset", "catalog": "iceberg", "schema": "gold", "privileges": ["SELECT"]},
+    {"user": "dbt", "catalog": "iceberg_dbt", "schema": "(silver|gold)", "privileges": ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP"]},
+    {"user": "dbt", "catalog": "iceberg_dbt", "schema": "bronze", "privileges": ["SELECT"]},
+    {"user": "maintenance", "catalog": "iceberg_maintain", "privileges": ["SELECT", "DELETE", "OWNERSHIP"]},
+    {"user": "(dbt|maintenance|superset)", "catalog": "system", "schema": "(metadata|jdbc|information_schema)", "privileges": ["SELECT"]}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "analysis": {
+      "analyzer": {
+        "ko": { "type": "custom", "tokenizer": "nori_tokenizer", "filter": ["lowercase", "nori_part_of_speech"] }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "docId":       { "type": "keyword" },
+      "chunkNo":     { "type": "integer" },
+      "kind":        { "type": "keyword" },
+      "source":      { "type": "keyword" },
+      "lang":        { "type": "keyword" },
+      "symbols":     { "type": "keyword" },
+      "stocks":      { "type": "object", "enabled": false },
+      "companyName": { "type": "keyword" },
+      "url":         { "type": "keyword", "index": false },
+      "title":       { "type": "text", "analyzer": "ko", "fields": { "en": { "type": "text", "analyzer": "english" } } },
+      "text":        { "type": "text", "analyzer": "ko", "fields": { "en": { "type": "text", "analyzer": "english" } } },
+      "publishedAt": { "type": "date" }
+    }
+  }
+}

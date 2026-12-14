@@ -21,6 +21,8 @@ object LogMasking {
         "x-pass-signature", "password", "cano", "acnt_prdt_cd", "accountno",
         // Login (02-입구-인증-관리.md 11장): passwords, link tokens and login cookies.
         "token", "currentpassword", "newpassword", "refreshtoken", "pass_at", "pass_rt", "pass_did", "x-step-up-token",
+        // 15단계 (08 4.2-2): personal data never reaches the log store either.
+        "email", "phone", "ipaddress", "useragent",
     )
 
     // Identifiers, logger metadata and our own request paths that legitimately look like long tokens.
@@ -32,6 +34,7 @@ object LogMasking {
 
     private val shapes = listOf(
         Regex("Bearer\\s+\\S+"),
+        Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}"),
         Regex("(?<!\\d)\\d{8}-\\d{2}(?!\\d)"),
         Regex("(?<!\\d)\\d{10}(?!\\d)"),
         Regex("[A-Za-z0-9+/]{32,}={0,2}"),

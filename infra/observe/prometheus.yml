@@ -18,6 +18,10 @@ scrape_configs:
           - host.docker.internal:8087    # instrument-server
           - host.docker.internal:8088    # risk-server
           - host.docker.internal:8089    # notification-server
+          - host.docker.internal:8090    # strategy-server
+          - host.docker.internal:8091    # admin-server
+          - host.docker.internal:8092    # corporate-action-server
+          - host.docker.internal:8093    # insight-server
           - host.docker.internal:8094    # broker-virtual-server
           - host.docker.internal:8095    # broker-toss-server
           - host.docker.internal:8096    # broker-upbit-server
@@ -65,6 +69,22 @@ scrape_configs:
         target_label: server
         replacement: notification-server
       - source_labels: [port]
+        regex: '8090'
+        target_label: server
+        replacement: strategy-server
+      - source_labels: [port]
+        regex: '8091'
+        target_label: server
+        replacement: admin-server
+      - source_labels: [port]
+        regex: '8092'
+        target_label: server
+        replacement: corporate-action-server
+      - source_labels: [port]
+        regex: '8093'
+        target_label: server
+        replacement: insight-server
+      - source_labels: [port]
         regex: '8094'
         target_label: server
         replacement: broker-virtual-server
@@ -84,3 +104,21 @@ scrape_configs:
         regex: '8099'
         target_label: server
         replacement: broker-fake-server
+
+  # Connect ② (lake profile, 14단계): CDC lag and connector status from its JMX exporter (infra/lake/connect/jmx-exporter.yml).
+  # Same Docker network, so the container name works; nothing answers when the lake is off (Grafana treats that as no data).
+  - job_name: connect-analytics
+    static_configs:
+      - targets: ['connect-analytics:9404']
+
+  # 15단계 (08 11.1): ClickHouse, the Flink session cluster (rt profile) and the ClickStack collector (observe). Same Docker
+  # network; when rt is off its targets are down, which only the dashboards show (no alert on them).
+  - job_name: clickhouse
+    static_configs:
+      - targets: ['clickhouse:9363']
+  - job_name: flink
+    static_configs:
+      - targets: ['flink-jobmanager:9249', 'flink-taskmanager:9249']
+  - job_name: otel-collector
+    static_configs:
+      - targets: ['otel-collector:8888']

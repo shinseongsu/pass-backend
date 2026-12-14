@@ -1,0 +1,30 @@
+# bronze (08 4.2): cdc_* = every change of a MySQL/Vitess table (Connect ② CDC, append only, column `_cdc`),
+# ev_* = domain events as sent (Connect ② events sink). dbt only reads them. Freshness only warns: a quiet day has
+# no changes, and a late lake must not stop the marts that can still be built.
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    freshness:
+      warn_after: {count: 2, period: day}
+    tables:
+      - name: cdc_broker_virtual__virtual_account
+        loaded_at_field: '"_cdc".ts'
+      - name: cdc_broker_virtual__virtual_order
+        loaded_at_field: '"_cdc".ts'
+      - name: cdc_broker_virtual__virtual_fill
+        loaded_at_field: '"_cdc".ts'
+      - name: cdc_broker_virtual__ledger_entry
+        loaded_at_field: '"_cdc".ts'
+      - name: cdc_broker_virtual__position
+        loaded_at_field: '"_cdc".ts'
+      - name: cdc_trade__orders
+        loaded_at_field: '"_cdc".ts'
+      - name: cdc_trade__order_event
+        loaded_at_field: '"_cdc".ts'
+      - name: cdc_account__daily_account_snapshot
+        loaded_at_field: '"_cdc".ts'
+      - name: ev_market_quote
+        loaded_at_field: _kafka_timestamp
+        freshness: null   # quotes stop on holidays and when market-server is off

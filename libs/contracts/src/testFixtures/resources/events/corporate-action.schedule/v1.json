@@ -1,0 +1,8 @@
+{"eventId": "01a2b0e2-5c1d-7a10-8a3b-1c2d3e4f5a72", "eventType": "corporate-action.schedule", "schemaVersion": 1,
+ "aggregateId": "01a2b0e0-0000-7000-8000-0000000ca002", "aggregateVersion": 3, "occurredAt": "2026-12-09T23:00:00.123456Z",
+ "producer": "corporate-action-server", "environment": null, "traceId": "0ba2419d722f3d8ed188f8b7ceb54b3c",
+ "payload": {"actionId": "01a2b0e0-0000-7000-8000-0000000ca002", "phase": "EX_DATE", "market": "DOMESTIC", "symbol": "005930",
+  "actionType": "SPLIT", "recordDate": "2026-12-11", "exDate": "2026-12-14", "exDateSource": "SOURCE", "effectiveDate": "2026-12-14",
+  "payDate": null, "ratio": {"from": "1", "to": "50"}, "priceFactor": "0.0200000000", "qtyFactor": "50.0000000000",
+  "cashPerShare": null, "currency": "KRW", "priceJumpExpected": true, "confirmed": true, "status": "ADJUSTED", "source": "DART",
+  "sourceApiId": "document.xml", "changedAt": "2026-12-09T23:00:00.123456Z"}}

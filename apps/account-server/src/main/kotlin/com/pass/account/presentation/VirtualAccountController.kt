@@ -35,6 +35,11 @@ class VirtualAccountController(private val service: VirtualAccountService, priva
     fun orders(@RequestParam accountId: String, request: HttpServletRequest): ResponseEntity<Any> =
         answer { mapOf("orders" to service.orders(user(request), accountId)) }
 
+    /** 배당·분할 (09 4.2-2): the account's corporate action lines, owner only (broker-virtual answers 404 otherwise). */
+    @GetMapping("/api/v1/accounts/corporate-actions")
+    fun corporateActions(@RequestParam accountId: String, request: HttpServletRequest): ResponseEntity<Any> =
+        answer { mapOf("entries" to service.corporateActions(user(request), accountId)) }
+
     /** 계좌 초기화 (결정 B4, 09 4.2-1): the screen asks once more before calling. Refusals are 409 with a sentence to show. */
     @PostMapping("/api/v1/accounts/{accountId}/reset")
     fun reset(@PathVariable accountId: String, request: HttpServletRequest): ResponseEntity<Any> =

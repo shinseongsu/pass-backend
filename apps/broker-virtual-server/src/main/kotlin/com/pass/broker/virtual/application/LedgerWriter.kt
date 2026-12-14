@@ -24,12 +24,13 @@ class LedgerWriter(private val ledger: LedgerStore) {
         val price: BigDecimal? = null,
         val orderId: String? = null,
         val fillId: String? = null,
+        val actionId: String? = null,
     )
 
     fun write(cash: CashBalance, line: Line, at: Instant) {
         ledger.append(LedgerEntry(UuidV7.next(at.toEpochMilli()).toString(), cash.accountId, line.type, line.cashDelta,
             line.reservedDelta, line.symbol, line.quantityDelta, line.reservedQuantityDelta, line.price, line.orderId, line.fillId,
-            cash.total, at, traceId()))
+            line.actionId, cash.total, at, traceId()))
     }
 
     // Fills come from a quote, not a request: keep a real request's trace ID only, never make one up.

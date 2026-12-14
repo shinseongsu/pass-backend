@@ -7,11 +7,15 @@ package com.pass.client.upbit
  * - `GET /v1/ticker` (list-tickers): `markets` comma separated; answer `Ticker[]`.
  * - `GET /v1/orderbook` (list-orderbooks): `markets`, `count` (default 30); answer `Orderbook[]` with `orderbook_units`.
  * - `GET /v1/market/all` (list-trading-pairs, group `market`): `is_details=true` adds `market_event` (유의·주의, 19-d C-9).
+ * - `GET /v1/candles/days`, `GET /v1/candles/minutes/1` (list-candles-days·list-candles-minutes, group `candle`): `market`, `to`, `count`.
  */
 enum class UpbitEndpoint(val path: String, val operationId: String, val rateGroup: String) {
     TICKER("/v1/ticker", "list-tickers", "ticker"),
     ORDERBOOK("/v1/orderbook", "list-orderbooks", "orderbook"),
     MARKET_ALL("/v1/market/all", "list-trading-pairs", "market"),
+    // 18단계 백테스트 (07 A15-1): day and one-minute candles, group `candle`, `to` + `count` (최대 200), newest first.
+    CANDLES_DAYS("/v1/candles/days", "list-candles-days", "candle"),
+    CANDLES_MINUTES_1("/v1/candles/minutes/1", "list-candles-minutes", "candle"),
 }
 
 enum class UpbitErrorKind {

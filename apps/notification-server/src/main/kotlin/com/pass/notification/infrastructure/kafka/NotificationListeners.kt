@@ -1,7 +1,9 @@
 package com.pass.notification.infrastructure.kafka
 
+import com.pass.contracts.event.AccountCorporateActionPayload
 import com.pass.contracts.event.BrokerExecutionPayload
 import com.pass.contracts.event.BrokerHealthPayload
+import com.pass.contracts.event.DataAlertPayload
 import com.pass.contracts.event.RiskAlertPayload
 import com.pass.contracts.event.TradeOrderPayload
 import com.pass.notification.application.EventMessages
@@ -39,6 +41,14 @@ class NotificationListeners(
         EventMessages.order(envelope, envelope.payload as TradeOrderPayload, names)?.let(service::accept)
     }
 
+    /** 09 4.2-2: only `broker.account.corporate-action`; a reset is the user's own action and sends nothing. */
+    @KafkaListener(id = "notification.broker.account", groupId = "notification.broker.account", topics = [EventMessages.TOPIC_ACCOUNT],
+        properties = ["auto.offset.reset=latest"])
+    fun account(record: ConsumerRecord<String, String?>) {
+        val envelope = reader.read(record.value(), EventMessages.TOPIC_ACCOUNT).envelope
+        (envelope.payload as? AccountCorporateActionPayload)?.let { EventMessages.corporateAction(envelope, it, names) }?.let(service::accept)
+    }
+
     @KafkaListener(id = "notification.risk.alert", groupId = "notification.risk.alert", topics = [EventMessages.TOPIC_RISK],
         properties = ["auto.offset.reset=latest"])
     fun risk(record: ConsumerRecord<String, String?>) {
@@ -52,5 +62,13 @@ class NotificationListeners(
         val envelope = reader.read(record.value(), EventMessages.TOPIC_HEALTH).envelope
         val payload = envelope.payload as BrokerHealthPayload
         if (health.changed(envelope.aggregateId, payload.status, envelope.aggregateVersion)) service.accept(EventMessages.health(envelope, payload))
+    }
+
+    /** 08 7.1: Flink data alerts for operators. The topic has one partition; a later version of a key replaces the earlier. */
+    @KafkaListener(id = "notification.data.alert", groupId = "notification.data.alert", topics = [EventMessages.TOPIC_DATA_ALERT],
+        properties = ["auto.offset.reset=latest"])
+    fun dataAlert(record: ConsumerRecord<String, String?>) {
+        val envelope = reader.read(record.value(), EventMessages.TOPIC_DATA_ALERT).envelope
+        service.accept(EventMessages.dataAlert(envelope, envelope.payload as DataAlertPayload))
     }
 }

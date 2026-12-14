@@ -1,0 +1,6 @@
+{
+  "symbols": [
+    { "market": "DOMESTIC", "symbol": "005930", "channel": "QUOTE", "mode": "REALTIME" },
+    { "market": "OVERSEAS", "symbol": "NAS.AAPL", "channel": "QUOTE", "mode": "PENDING" }
+  ]
+}

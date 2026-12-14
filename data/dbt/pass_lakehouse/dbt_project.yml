@@ -1,0 +1,25 @@
+# dbt project of the lakehouse (14단계, 08 6장 dbt 프로젝트 구조). Runs through Trino as the user `dbt` on the catalog
+# `iceberg_dbt` (reads bronze, owns silver·gold). Started by Airflow (data/airflow/dags) or by hand (README in 08 6장).
+name: pass_lakehouse
+version: "1.0.0"
+config-version: 2
+profile: pass_lakehouse
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+packages-install-path: "/tmp/dbt-packages"
+
+models:
+  pass_lakehouse:
+    +materialized: table
+    # CREATE OR REPLACE TABLE: one atomic Iceberg commit, the old snapshot stays until iceberg_maintenance expires it.
+    +on_table_exists: replace
+    silver:
+      +schema: silver
+    gold:
+      +schema: gold
+
+flags:
+  send_anonymous_usage_stats: false
+  require_certificate_validation: true
+# The project folder is mounted read-only: DBT_TARGET_PATH and DBT_LOG_PATH (set in infra/data/compose.yml) point to /tmp.

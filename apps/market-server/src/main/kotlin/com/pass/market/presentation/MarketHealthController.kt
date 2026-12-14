@@ -16,4 +16,8 @@ import org.springframework.web.bind.annotation.RestController
 class MarketHealthController(private val book: FeedHealthBook, private val clock: Clock) {
     @GetMapping("/api/v1/market/health")
     fun health(): ResponseEntity<FeedHealthView> = ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(book.view(clock.instant()))
+
+    /** The same view for the admin screen (02 6.3 `GET /admin/v1/market`), admin-server only (allow list). */
+    @GetMapping("/internal/v1/admin/market/status")
+    fun adminStatus(): FeedHealthView = book.view(clock.instant())
 }

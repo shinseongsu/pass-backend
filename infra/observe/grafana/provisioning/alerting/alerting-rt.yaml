@@ -1,0 +1,34 @@
+# Grafana alert for the real-time jobs (15단계, 08 10장·11.4 "Flink 실패"). Same contact point and policy as alerting.yaml.
+# No data = the rt profile is off (started on request), so no-data never alerts here.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: pass-rt
+    folder: pass
+    interval: 1m
+    rules:
+      - uid: pass-flink-jobs-down
+        title: Flink 작업 멈춤
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: pass-prometheus
+            model:
+              # Five jobs of data/flink-jobs (08 7.3). Fewer running = one failed for good or was not submitted.
+              expr: 'max(flink_jobmanager_numRunningJobs{job="flink"})'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [5]}
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Flink: 실행 중인 작업이 5개보다 적습니다. 실시간 통계·data.alert만 늦고 주문에는 영향 없음 (08 10장). 127.0.0.1:18081 확인, pnpm infra:rt로 다시 제출."}

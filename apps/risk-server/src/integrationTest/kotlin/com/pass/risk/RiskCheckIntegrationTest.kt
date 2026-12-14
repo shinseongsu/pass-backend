@@ -15,6 +15,7 @@ import java.util.Base64
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -38,7 +39,7 @@ import org.testcontainers.utility.MountableFile
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = [
     "pass.env.enabled=false", "spring.kafka.listener.auto-startup=false", "pass.risk.require-regular-session=false",
     "pass.risk.default-limits.DOMESTIC.max-daily-order-count=3", "spring.data.redis.username=", "spring.data.redis.password=",
-    "spring.datasource.hikari.maximum-pool-size=12",
+    "spring.datasource.hikari.maximum-pool-size=12", "pass.risk.strategy-limits.max-daily-order-count=2",
 ])
 class RiskCheckIntegrationTest {
     companion object {
@@ -112,6 +113,22 @@ class RiskCheckIntegrationTest {
     }
 
     @Test
+    fun `a strategy stops at its own daily count while the account goes on, and source must name one strategy`() {
+        val user = id(); val account = id(); val strategy = "strategy:${id()}"
+        // T-2 (사용자 결정 2026-12-13): a strategy's one order is at most half the account's — 10주 × 70,000 = 700,000원 > 500,000원.
+        assertThat(check(user, order(user, account) + ("source" to strategy)).json["rejectCode"].asString()).isEqualTo("STRATEGY_ORDER_AMOUNT_EXCEEDED")
+        val answers = (1..3).map { check(user, order(user, account) + ("source" to strategy) + ("quantity" to "5")).json }
+        assertThat(answers.map { it["decision"].asString() }).containsExactly("APPROVED", "APPROVED", "REJECTED")
+        assertThat(answers[2]["rejectCode"].asString()).isEqualTo("STRATEGY_DAILY_COUNT_EXCEEDED")
+        assertThat(answers[2]["message"].asString()).contains("전략")
+        // The account's own count (3) is not used up by the refusal: a manual order still passes.
+        assertThat(check(user, order(user, account)).json["decision"].asString()).isEqualTo("APPROVED")
+        assertThat(jdbc.queryForObject("SELECT order_count FROM daily_usage WHERE account_id = ? AND scope = ?", Int::class.java,
+            account, "STRATEGY:${strategy.removePrefix("strategy:")}")).isEqualTo(2)
+        assertThat(check(user, order(user, id()) + ("source" to "strategy:my-name")).status).isEqualTo(400)
+    }
+
+    @Test
     fun `broker paper and live environments, other callers and other users are refused`() {
         val user = id(); val account = id()
         listOf("kr-demo", "kr-live").forEach {
@@ -172,6 +189,32 @@ class RiskCheckIntegrationTest {
             mapOf("reason" to "끝", "expectedVersion" to version), caller = "admin-server").json["on"].asBoolean()).isFalse()
         assertThat(jdbc.queryForList("SELECT topic FROM outbox", String::class.java)).contains("risk.kill-switch", "risk.alert")
         assertThat(check(user, order(user, account)).json["decision"].asString()).isEqualTo("APPROVED")
+    }
+
+    @Test
+    fun `an operator's user limit applies to the next check, leaves insert-only history and can be turned off (12단계)`() {
+        val user = id(); val account = id(); val operator = id()
+        val path = "/internal/v1/admin/risk/limits"
+        val change = mapOf("scope" to "USER:$user", "limitKey" to "max_order_amount", "value" to "500000", "reason" to "시험")
+        assertThat(api.call("PUT", path, operator, change, caller = "trade-server").status).isEqualTo(403)
+        assertThat(api.call("PUT", path, operator, change + ("limitKey" to "no_such_key"), caller = "admin-server").json["code"].asString())
+            .isEqualTo("LIMIT_KEY_UNKNOWN")
+        assertThat(api.call("PUT", path, operator, change + ("limitKey" to "max_daily_order_count") + ("value" to "1.5"), caller = "admin-server")
+            .json["code"].asString()).isEqualTo("LIMIT_VALUE_INVALID")
+        val first = api.call("PUT", path, operator, change, caller = "admin-server")
+        assertThat(first.status).isEqualTo(200)
+        assertThat(first.json["after"].asString()).isEqualTo("500000")
+        assertThat(check(user, order(user, account)).json["rejectCode"].asString()).isEqualTo("ORDER_AMOUNT_EXCEEDED")
+        val table = api.call("GET", path, operator, caller = "admin-server")
+        assertThat(table.json["overrides"].any { it["scope"].asString() == "USER:$user" && it["enabled"].asBoolean() }).isTrue()
+        assertThat(table.json["defaults"]["DOMESTIC"]["maxOrderAmountKrw"].asString()).isEqualTo("1000000")
+        val off = api.call("PUT", path, operator, change + ("value" to null), caller = "admin-server")
+        assertThat(off.json["before"].asString()).isEqualTo("500000")
+        assertThat(check(user, order(user, account)).json["decision"].asString()).isEqualTo("APPROVED")
+        assertThat(jdbc.queryForList("SELECT changed_by FROM risk_limit_history WHERE scope = ?", String::class.java, "USER:$user"))
+            .containsExactly(operator, operator)
+        assertThatThrownBy { jdbc.update("UPDATE risk_limit_history SET reason = 'x' WHERE scope = ?", "USER:$user") }
+            .hasMessageContaining("insert-only")
     }
 
     @Test

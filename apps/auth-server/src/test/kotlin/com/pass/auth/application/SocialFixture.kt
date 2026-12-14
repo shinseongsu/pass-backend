@@ -59,7 +59,12 @@ class SocialFixture(val f: Fixture = Fixture()) {
 
     val opener = SocialSessionOpener(f.accounts, identityStore, DeviceService(f.deviceStore, f.events), f.sessionService, f.events, f.clock)
     val socialSignUp = SocialSignUpService(f.accounts, identityStore, TermsCatalog(f.settings), opener, f.events, f.invitations, f.clock)
-    val social = SocialLoginService(provider, stateStore, identityStore, socialSignUp, opener, f.settings, TransactionTemplate(noTransactions), f.clock)
+    val grants = mutableMapOf<String, com.pass.auth.application.port.StepUpGrant>()
+    val stepUps = StepUpService(f.accounts, f.hasher, f.counterStore, object : com.pass.auth.application.port.StepUpTokens {
+        override fun save(tokenHash: String, grant: com.pass.auth.application.port.StepUpGrant, ttl: Duration) { grants[tokenHash] = grant }
+        override fun take(tokenHash: String) = grants.remove(tokenHash)
+    }, f.sessionStore, f.clock)
+    val social = SocialLoginService(provider, stateStore, identityStore, socialSignUp, opener, f.settings, stepUps, TransactionTemplate(noTransactions), f.clock)
     val membership = MembershipService(f.accounts, identityStore, f.deviceStore, provider, f.hasher, f.sessionService, f.events, f.clock)
 
     /** Runs the browser round trip: start, then the provider sends the browser back with [code]. */

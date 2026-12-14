@@ -6,6 +6,7 @@ import com.pass.client.kis.KisBaseUrls
 import com.pass.client.kis.KisCredentialResolver
 import com.pass.client.kis.KisLog
 import com.pass.client.kis.KisQuoteClient
+import com.pass.client.kis.KisBarClient
 import com.pass.client.kis.KisRequestScheduler
 import com.pass.client.kis.KisTokenProvider
 import com.pass.client.kis.KisTransport
@@ -57,4 +58,7 @@ class KisClientConfiguration {
 
     @Bean
     fun kisQuoteClient(transport: KisTransport, tokens: KisTokenProvider, log: KisLog) = KisQuoteClient(transport, tokens, log)
+
+    @Bean
+    fun kisBarClient(transport: KisTransport, tokens: KisTokenProvider, log: KisLog) = KisBarClient(transport, tokens, log)
 }

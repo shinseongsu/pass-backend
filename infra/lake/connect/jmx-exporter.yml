@@ -1,0 +1,13 @@
+# What Connect ② shows Prometheus on :9404 (14단계, 08 11.2 지표 이름). Only these MBeans are read.
+# debezium_metrics_MilliSecondsBehindSource{context="streaming",plugin,name}: how far the CDC source is behind the
+# database (binlog event time → now); the CDC_LATENCY_HIGH alert reads it. kafka_connect_connector_status: 1 per state.
+lowercaseOutputName: false
+includeObjectNames: ["debezium.*:type=connector-metrics,*", "kafka.connect:type=connector-metrics,*"]
+rules:
+  - pattern: 'debezium.([^:]+)<type=connector-metrics, context=([^,]+), server=([^>,]+)(, task=[^>]+)?><>(MilliSecondsBehindSource|MilliSecondsSinceLastEvent|TotalNumberOfEventsSeen|NumberOfEventsFiltered|QueueRemainingCapacity|Connected)'
+    name: debezium_metrics_$5
+    labels: {plugin: $1, context: $2, name: $3}
+  - pattern: 'kafka.connect<type=connector-metrics, connector=([^>]+)><>status: ([a-z-]+)'
+    name: kafka_connect_connector_status
+    value: 1
+    labels: {connector: $1, status: $2}

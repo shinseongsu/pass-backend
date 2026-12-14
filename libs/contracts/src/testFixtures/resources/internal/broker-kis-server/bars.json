@@ -1,0 +1,12 @@
+{
+  "broker": "KIS",
+  "market": "DOMESTIC",
+  "exchange": null,
+  "symbol": "005930",
+  "interval": "1d",
+  "currency": "KRW",
+  "bars": [
+    {"openAt": "2026-12-10T00:00:00Z", "tradingDate": "2026-12-10", "open": "70000", "high": "71500", "low": "69800", "close": "71000"},
+    {"openAt": "2026-12-11T00:00:00Z", "tradingDate": "2026-12-11", "open": "71000", "high": "72000", "low": "70500", "close": "71800"}
+  ]
+}

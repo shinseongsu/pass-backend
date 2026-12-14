@@ -1,0 +1,115 @@
+spring:
+  application:
+    name: admin-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/admin
+    username: admin_app
+    password: ${PASS_DB_ADMIN_PASSWORD:}
+server:
+  address: 127.0.0.1
+  port: 8091
+  error:
+    include-message: never
+    include-stacktrace: never
+pass:
+  env:
+    # Only these names are read from backend/.env (01-공통-인프라.md 부록 C).
+    allowed:
+      - PASS_DB_ADMIN_PASSWORD
+      - PASS_DB_ADMIN_MIGRATOR_PASSWORD
+  kafka:
+    # outbox rows older than 14 days go daily (01 4.4). The audit table itself is kept forever (02 9장).
+    cleanup:
+      tables: [outbox]
+  admin:
+    # 운영 도구 링크 (02 6.3 `GET /admin/v1/links`, 01 부록 A.2 포트). They open only on the same computer.
+    links:
+      grafana: http://127.0.0.1:3001
+      jaeger: http://127.0.0.1:16686
+      temporal-ui: http://127.0.0.1:8233
+      prometheus: http://127.0.0.1:9090
+      trino: http://127.0.0.1:18080   # 13단계 lake (분석 SQL, 사용자 이름 pass_admin, 08 6장)
+      airflow: http://127.0.0.1:18083   # 14단계 data (dbt·Iceberg 정리 일정, 08 9.1)
+      superset: http://127.0.0.1:18088   # 14단계 data, 필요할 때만 켬 (gold 통계 화면, 08 6장)
+      hyperdx: http://127.0.0.1:18086   # 15단계 observe (ClickStack 서버 로그·추적, 08 11.6) — 관리자 화면 "추적"이 이 주소로 검색을 엶
+      flink: http://127.0.0.1:18081   # 15단계 rt (실시간 작업 5개, 08 7.3)
+  internal-api:
+    # /admin/v1/** only from the gateway (signed, operator token checked there). Nothing internal is offered.
+    protected-path-prefixes: [/internal/, /admin/]
+    allowed-callers:
+      - pattern: /admin/v1/**
+        callers: [gateway]
+    # Each server's admin API (02 6.3): 10 s, never retried — an action is one call and one pair of audit lines.
+    # Reads (GET) with get-retries 1 are sent once more when the connection failed or the answer timed out (RestInternalClient).
+    # Broker health (`GET /admin/v1/brokers`) does not use these limits: 2 s each, no retry, all at once (아키텍처 Q-1).
+    targets:
+      auth-server:
+        base-url: http://127.0.0.1:8081
+        connect-timeout: 500ms
+        read-timeout: 3s
+        get-retries: 0
+      risk-server:
+        base-url: http://127.0.0.1:8088
+        connect-timeout: 500ms
+        read-timeout: 10s
+        get-retries: 1
+      trade-server:
+        base-url: http://127.0.0.1:8084
+        connect-timeout: 500ms
+        read-timeout: 10s
+        get-retries: 1
+      broker-virtual-server:
+        base-url: http://127.0.0.1:8094
+        connect-timeout: 500ms
+        read-timeout: 10s
+        get-retries: 1
+      instrument-server:
+        base-url: http://127.0.0.1:8087
+        connect-timeout: 500ms
+        read-timeout: 10s
+        get-retries: 1
+      market-server:
+        base-url: http://127.0.0.1:8083
+        connect-timeout: 500ms
+        read-timeout: 3s
+        get-retries: 1
+      # KIS paper balance (서버 .env의 모의계좌). A US balance pages through three exchanges 1 s apart: 25 s, under the
+      # gateway's 30 s for this one path (admin-kis-balance route), like account → broker-kis.
+      broker-kis-server:
+        base-url: http://127.0.0.1:8085
+        connect-timeout: 500ms
+        read-timeout: 25s
+        get-retries: 0
+      # 07 A6 관리자 (11단계): strategies of every user, recent runs, turning one off.
+      strategy-server:
+        base-url: http://127.0.0.1:8090
+        connect-timeout: 500ms
+        read-timeout: 3s
+        get-retries: 1
+      # 07 D7 (16단계): 권리 목록·확인·보류·지금 반영. "run" collects from DART·EDGAR, so it may take a while.
+      corporate-action-server:
+        base-url: http://127.0.0.1:8092
+        connect-timeout: 500ms
+        read-timeout: 60s
+        get-retries: 1
+      # 07 C6 (17단계): 공시 출처·지금 수집·다시 색인. Collecting pages through DART and EDGAR, so it may take a while.
+      insight-server:
+        base-url: http://127.0.0.1:8093
+        connect-timeout: 500ms
+        read-timeout: 120s
+        get-retries: 1
+      broker-toss-server:
+        base-url: http://127.0.0.1:8095
+        connect-timeout: 500ms
+        read-timeout: 2s
+        get-retries: 0
+      broker-upbit-server:
+        base-url: http://127.0.0.1:8096
+        connect-timeout: 500ms
+        read-timeout: 2s
+        get-retries: 0
+      broker-bithumb-server:
+        base-url: http://127.0.0.1:8097
+        connect-timeout: 500ms
+        read-timeout: 2s
+        get-retries: 0

@@ -80,3 +80,6 @@ Desktop.ini
 
 # Local agent settings (personal)
 .claude/settings.local.json
+
+# 로컬 작업 메모
+docs/점검/에이전트-메모.md

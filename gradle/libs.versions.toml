@@ -19,6 +19,11 @@ temporal = "1.41.1"
 # Minimum versions for Kafka's compression libraries (보안 점검 S-14). kafka-clients 4.4.0 (Boot BOM) brings older ones.
 lz4-java = "1.11.4"
 snappy-java = "1.1.10.9"
+# 15단계 (00-기술-버전.md): Flink jobs run on the official flink:2.3.1-java21 image; the Kafka connector line for Flink 2.3.
+flink = "2.3.1"
+flink-connector-kafka = "5.1.0-2.3"
+# OpenTelemetry Logback appender matching the SDK in the Boot BOM (opentelemetry 1.68.0 ↔ instrumentation 2.34.0).
+opentelemetry-logback-appender = "2.34.0-alpha"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -31,6 +36,11 @@ temporal-sdk = { module = "io.temporal:temporal-sdk", version.ref = "temporal" }
 temporal-testing = { module = "io.temporal:temporal-testing", version.ref = "temporal" }
 lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
 snappy-java = { module = "org.xerial.snappy:snappy-java", version.ref = "snappy-java" }
+flink-streaming-java = { module = "org.apache.flink:flink-streaming-java", version.ref = "flink" }
+flink-connector-base = { module = "org.apache.flink:flink-connector-base", version.ref = "flink" }
+flink-clients = { module = "org.apache.flink:flink-clients", version.ref = "flink" }
+flink-connector-kafka = { module = "org.apache.flink:flink-connector-kafka", version.ref = "flink-connector-kafka" }
+opentelemetry-logback-appender = { module = "io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0", version.ref = "opentelemetry-logback-appender" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 
 # Gradle plugins used by build-logic.

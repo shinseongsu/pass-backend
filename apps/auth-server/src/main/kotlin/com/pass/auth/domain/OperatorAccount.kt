@@ -65,6 +65,11 @@ class OperatorAccount(
         lastLoginAt = now
     }
 
+    /** A right OTP typed again for an admin action: earlier wrong numbers no longer count toward the lock. */
+    fun clearFailures() {
+        failedCount = 0
+    }
+
     fun unlock() {
         failedCount = 0
         if (status == OperatorStatus.LOCKED) status = OperatorStatus.ACTIVE

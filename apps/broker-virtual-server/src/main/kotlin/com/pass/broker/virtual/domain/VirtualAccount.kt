@@ -64,6 +64,9 @@ class VirtualAccount(
 
     fun hold(reason: String) { orderHold = reason }
 
+    /** An operator lifted the hold after the ledger matched again (09 9장, 12단계). */
+    fun releaseHold() { orderHold = null }
+
     fun close(at: Instant, reason: CloseReason) {
         if (!open) return
         status = AccountStatus.CLOSED

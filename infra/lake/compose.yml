@@ -1,0 +1,149 @@
+# lake (13·14단계, 08-데이터-관측.md 4.2·6·8.2장): SeaweedFS (S3) → Apache Polaris (Iceberg REST catalog, own PostgreSQL)
+# → Kafka Connect ② (Iceberg sinks: events → bronze ev_*, CDC of MySQL and Vitess → bronze cdc_*) → Trino (SQL; the
+# dbt and maintenance catalogs write, the rest read). Included by ../docker-compose.yml.
+# Start with `pnpm infra:lake` (needs core). Ports on 127.0.0.1 only. Limits 3.9GB (used ~2.8GB, measured 2026-12-14).
+services:
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    profiles: [lake]
+    ports: ["127.0.0.1:8333:8333"]   # S3 API only; master, volume and filer ports stay on the Docker network
+    env_file: ../compose.local.env  # PASS_S3_* (local values)
+    entrypoint: ["/bin/sh", "/etc/pass-lake/seaweedfs.sh"]
+    volumes:
+      - ./seaweedfs.sh:/etc/pass-lake/seaweedfs.sh:ro
+      - seaweedfs-data:/data
+    healthcheck: { test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"], interval: 5s, timeout: 3s, retries: 30 }
+    mem_limit: 256m
+
+  polaris-db:
+    # Polaris stores its catalog only in PostgreSQL (or H2), not MySQL (08 14장 17, checked 2026-12-14).
+    # 14단계: Airflow and Superset keep their metadata here too, each in its own database and login (data/meta-db-init.sh).
+    image: postgres:19.0-alpine
+    profiles: [lake]
+    env_file: ../compose.local.env  # PASS_DB_ICEBERG_CATALOG_PASSWORD
+    environment:
+      POSTGRES_DB: iceberg_catalog
+      POSTGRES_USER: polaris
+    entrypoint: ["/bin/sh", "-c", "POSTGRES_PASSWORD=\"$$PASS_DB_ICEBERG_CATALOG_PASSWORD\" exec docker-entrypoint.sh postgres -c shared_buffers=32MB -c max_connections=60"]
+    volumes:
+      - ./polaris-db-init.sql:/docker-entrypoint-initdb.d/10-polaris-schema.sql:ro
+      - polaris-db-data:/var/lib/postgresql
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U polaris -d iceberg_catalog"], interval: 5s, timeout: 3s, retries: 30 }
+    mem_limit: 256m   # 14단계: also the Airflow and Superset metadata databases (data/compose.yml)
+
+  polaris-bootstrap:
+    # Runs once: tables and the realm POLARIS with the root principal. A second run reports "already bootstrapped".
+    image: apache/polaris-admin-tool:1.9.1
+    profiles: [lake]
+    env_file: ../compose.local.env
+    environment:
+      POLARIS_PERSISTENCE_TYPE: relational-jdbc
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://polaris-db:5432/iceberg_catalog
+      QUARKUS_DATASOURCE_USERNAME: polaris
+    depends_on:
+      polaris-db: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "/etc/pass-lake/polaris-bootstrap.sh"]
+    volumes:
+      - ./polaris-bootstrap.sh:/etc/pass-lake/polaris-bootstrap.sh:ro
+    restart: "no"
+
+  polaris:
+    image: apache/polaris:1.9.1
+    profiles: [lake]
+    ports: ["127.0.0.1:8181:8181"]
+    env_file: ../compose.local.env  # catalog DB password and the writer S3 key (Polaris writes table metadata files)
+    environment:
+      POLARIS_PERSISTENCE_TYPE: relational-jdbc
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://polaris-db:5432/iceberg_catalog
+      QUARKUS_DATASOURCE_USERNAME: polaris
+      AWS_REGION: us-east-1
+      JAVA_OPTS_APPEND: -Xmx384m
+    entrypoint: ["/bin/sh", "-c", "export QUARKUS_DATASOURCE_PASSWORD=\"$$PASS_DB_ICEBERG_CATALOG_PASSWORD\" AWS_ACCESS_KEY_ID=\"$$PASS_S3_ACCESS_KEY\" AWS_SECRET_ACCESS_KEY=\"$$PASS_S3_SECRET_KEY\"; exec /opt/jboss/container/java/run/run-java.sh"]
+    depends_on:
+      polaris-db: { condition: service_healthy }
+      seaweedfs: { condition: service_healthy }
+    healthcheck: { test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8182/q/health/ready >/dev/null"], interval: 5s, timeout: 3s, retries: 40 }
+    mem_limit: 640m
+
+  lake-setup:
+    # Runs once (idempotent): Iceberg control topic, bucket, catalog `lakehouse`, namespaces, principals, bronze ev_* tables.
+    image: quay.io/debezium/connect:3.8.0.Beta1
+    profiles: [lake]
+    env_file: ../compose.local.env
+    entrypoint: ["/bin/bash", "/etc/pass-lake/setup.sh"]
+    volumes:
+      - .:/etc/pass-lake:ro         # setup.sh, polaris-api.sh, tables.sh
+    restart: "no"
+
+  connect-analytics:
+    # Connect ② (08 8.3): its own worker group, internal topics and JVM, so a slow lake never stalls Connect ① (outbox).
+    build: ./connect
+    image: pass-connect-analytics:3.8.0.Beta1-iceberg1.9.2-jmx1.7.0
+    profiles: [lake]
+    ports: ["127.0.0.1:8384:8083"]
+    env_file: ../compose.local.env
+    environment:
+      BOOTSTRAP_SERVERS: kafka:29092
+      GROUP_ID: connect-analytics
+      CONFIG_STORAGE_TOPIC: _connect-analytics.configs
+      OFFSET_STORAGE_TOPIC: _connect-analytics.offsets
+      STATUS_STORAGE_TOPIC: _connect-analytics.status
+      CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      # Same guard as Connect ① (보안 S-17): a posted connector may read only these values, never the MySQL root password.
+      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: PASS_S3_ACCESS_KEY|PASS_S3_SECRET_KEY|PASS_POLARIS_CONNECT_CLIENT_SECRET|PASS_DB_DEBEZIUM_ANALYTICS_PASSWORD
+      HEAP_OPTS: "-Xms256m -Xmx512m"
+      # The JVM sizes its thread pools by the host's 14 cores; 2 keeps the memory outside the heap small (2026-12-14).
+      # 14단계: JMX exporter on 9404 (Docker network only; Prometheus scrapes connect-analytics:9404, 08 11.1).
+      KAFKA_OPTS: "-XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=96m -XX:MaxDirectMemorySize=128m -javaagent:/kafka/jmx/jmx_prometheus_javaagent.jar=9404:/kafka/jmx/jmx-exporter.yml"
+    healthcheck: { test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8083/ >/dev/null"], interval: 5s, timeout: 3s, retries: 60 }
+    mem_limit: 1280m   # RSS 1.15GB before the KAFKA_OPTS above, about 0.8GB after (measured 2026-12-14)
+
+  lake-cdc-db-init:
+    # 14단계: MySQL account debezium_analytics with SELECT on the captured tables only (cdc-db-init.sh).
+    image: mysql:9.7.4
+    profiles: [lake]
+    env_file: ../compose.local.env
+    entrypoint: ["/bin/sh", "/etc/pass-lake/cdc-db-init.sh"]
+    volumes:
+      - ./cdc-db-init.sh:/etc/pass-lake/cdc-db-init.sh:ro
+      - ../../data/connect/analytics:/etc/pass-lake/connectors:ro
+    restart: "no"
+
+  lake-register:
+    image: quay.io/debezium/connect:3.8.0.Beta1
+    profiles: [lake]
+    entrypoint: ["/bin/sh", "/etc/pass-lake/register.sh"]
+    volumes:
+      - ./register.sh:/etc/pass-lake/register.sh:ro
+      - ../../data/connect/analytics:/etc/pass-lake/connectors:ro
+    restart: "no"
+
+  trino:
+    image: trinodb/trino:484
+    profiles: [lake]
+    # Host port 18080 (01 부록 A.2); PASS_TRINO_HOST_PORT moves it when another program holds 18080 on this computer.
+    ports: ["127.0.0.1:${PASS_TRINO_HOST_PORT:-18080}:8080"]
+    env_file: ../compose.local.env  # the read-only S3 key and Trino's Polaris principal secret, read by the catalog file
+    volumes:
+      - ../../data/trino/etc/config.properties:/etc/trino/config.properties:ro
+      - ../../data/trino/etc/jvm.config:/etc/trino/jvm.config:ro
+      - ../../data/trino/etc/access-control.properties:/etc/trino/access-control.properties:ro
+      - ../../data/trino/etc/rules.json:/etc/trino/rules.json:ro
+      - ../../data/trino/catalog:/etc/trino/catalog:ro
+    depends_on:
+      polaris: { condition: service_healthy }
+    healthcheck:
+      # The image has no grep: match the answer with a shell pattern instead.
+      test: ["CMD-SHELL", "case \"$$(curl -fsS http://127.0.0.1:8080/v1/info)\" in *'\"starting\":false'*) exit 0 ;; *) exit 1 ;; esac"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    mem_limit: 1792m   # 14단계: three catalogs (read, dbt, maintenance); 1.5GB reached 1.48GB in use (2026-12-14)
+
+volumes:
+  seaweedfs-data: {}
+  polaris-db-data: {}

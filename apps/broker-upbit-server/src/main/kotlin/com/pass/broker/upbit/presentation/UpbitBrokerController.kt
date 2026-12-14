@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController
 /** Same paths and shapes as the other broker servers (06 6-6), market-server only. Public quotes: no other path exists. */
 @RestController
 @RequestMapping("/internal/v1/broker")
-class UpbitBrokerController(private val quotes: UpbitQuoteService) {
+class UpbitBrokerController(private val quotes: UpbitQuoteService, private val bars: com.pass.broker.upbit.application.UpbitBarService) {
     @GetMapping("/quotes/{market}/{symbol}")
     fun quote(@PathVariable market: String, @PathVariable symbol: String): BrokerQuote = quotes.quote(market, symbol)
 
@@ -28,6 +28,12 @@ class UpbitBrokerController(private val quotes: UpbitQuoteService) {
     /** 19-d: Upbit's KRW pairs with 유의·주의, instrument-server only (application.yaml). */
     @GetMapping("/markets/{market}")
     fun markets(@PathVariable market: String): CryptoMarketList = quotes.markets(market)
+
+    /** 06 6-6 봉 (18단계 백테스트): day or one-minute candles, market-server only. */
+    @GetMapping("/bars/{market}/{symbol}")
+    fun bars(@PathVariable market: String, @PathVariable symbol: String, @org.springframework.web.bind.annotation.RequestParam interval: String,
+             @org.springframework.web.bind.annotation.RequestParam from: String, @org.springframework.web.bind.annotation.RequestParam to: String) =
+        bars.bars(market, symbol, interval, from, to)
 
     @GetMapping("/health")
     fun health(): Map<String, Any> = mapOf("broker" to "UPBIT", "readOnly" to true, "publicOnly" to true)

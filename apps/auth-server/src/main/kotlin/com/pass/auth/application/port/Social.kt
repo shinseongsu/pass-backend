@@ -26,10 +26,13 @@ interface SocialSignIn {
     fun signIn(provider: SocialProvider, code: String, codeVerifier: String?, nonce: String, redirectUri: String, appleUser: String?): SocialProfile
 }
 
-enum class OAuthMode { LOGIN, LINK }
+/** STEP_UP (아키텍처 T-6, 사용자 결정 2026-12-13): a social account without a password confirms a risky action by logging in again. */
+enum class OAuthMode { LOGIN, LINK, STEP_UP }
 
 /** A started login, kept until the provider sends the browser back (`auth:oauth:state:*`, 10 minutes, used once). */
-data class OAuthState(val provider: SocialProvider, val mode: OAuthMode, val codeVerifier: String?, val nonce: String, val userId: String?, val next: String)
+data class OAuthState(val provider: SocialProvider, val mode: OAuthMode, val codeVerifier: String?, val nonce: String, val userId: String?, val next: String,
+                      /** STEP_UP only: the session, the action and its target the one-time token will be for. */
+                      val sessionId: String? = null, val purpose: String? = null, val target: String? = null)
 
 /** A first social login waiting for the terms (`auth:oauth:pending:*`). */
 data class PendingSignUp(val profile: SocialProfile)

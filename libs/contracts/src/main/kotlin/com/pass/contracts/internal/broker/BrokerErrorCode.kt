@@ -15,6 +15,9 @@ enum class BrokerErrorCode(val status: Int) {
     UPSTREAM_UNREACHABLE(502),
     UPSTREAM_HTTP_ERROR(502),
     RATE_LIMITED(429),
+    // 18단계 봉 (06 6-6): a bar size this broker does not give, a date range out of bounds.
+    INTERVAL_NOT_SUPPORTED(400),
+    INVALID_RANGE(400),
     INTERNAL_ERROR(500),
     ;
 

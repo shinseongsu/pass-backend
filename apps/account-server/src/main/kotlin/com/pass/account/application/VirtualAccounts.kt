@@ -24,6 +24,8 @@ interface VirtualAccountSource {
     fun orders(accountId: String): List<VirtualOrderView>
     /** 결정 B4: broker-virtual closes this account and opens the next round (09 4.2-1). Refusals are [AccountFailure]s. */
     fun reset(accountId: String): AccountResetResult
+    /** 권리 (09 4.2-2): the account's dividends and splits, newest first. Always from broker-virtual (no copy of them). */
+    fun corporateActions(accountId: String): List<com.pass.contracts.internal.broker.AccountCorporateActionView>
 }
 
 /**
@@ -79,6 +81,11 @@ class VirtualAccountService(
                 compare("balance") { CopyRules.differences(direct, copy.balance(user, accountId)) }
             }
         }
+    }
+
+    fun corporateActions(userId: String?, accountId: String): List<com.pass.contracts.internal.broker.AccountCorporateActionView> {
+        if (userId == null) throw AccountFailure(AccountError.LOGIN_REQUIRED)
+        return source.corporateActions(accountId)
     }
 
     fun orders(userId: String?, accountId: String): List<VirtualOrderView> {

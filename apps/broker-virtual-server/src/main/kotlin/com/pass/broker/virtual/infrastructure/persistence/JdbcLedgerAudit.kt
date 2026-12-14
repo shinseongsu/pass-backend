@@ -1,6 +1,7 @@
 package com.pass.broker.virtual.infrastructure.persistence
 
 import com.pass.broker.virtual.application.port.LedgerAudit
+import com.pass.broker.virtual.application.port.LedgerHold
 import com.pass.broker.virtual.domain.LedgerTotals
 import com.pass.core.Market
 import com.pass.core.UuidV7
@@ -48,5 +49,17 @@ class JdbcLedgerAudit(private val jdbc: JdbcClient, private val mapper: JsonMapp
             .param("result", if (differences.isEmpty()) "MATCH" else "MISMATCH")
             .param("detail", mapper.writeValueAsString(mapOf("differences" to differences))).param("now", now).update()
     }
+
+    override fun holds(): List<LedgerHold> = jdbc.sql(
+        """
+        SELECT a.account_id, a.user_id, a.market, a.order_hold,
+          (SELECT c.detail FROM ledger_check c WHERE c.account_id = a.account_id AND c.result = 'MISMATCH' ORDER BY c.checked_at DESC LIMIT 1),
+          (SELECT MAX(c.checked_at) FROM ledger_check c WHERE c.account_id = a.account_id AND c.result = 'MISMATCH')
+        FROM virtual_account a WHERE a.status = 'OPEN' AND a.order_hold IS NOT NULL ORDER BY a.account_id LIMIT 500
+        """.trimIndent(),
+    ).query { rs, _ ->
+        val detail = rs.getString(5)?.let { (mapper.readValue(it, Map::class.java)["differences"] as? List<*>)?.map(Any?::toString) }.orEmpty()
+        LedgerHold(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), detail, rs.getTimestamp(6)?.toInstant())
+    }.list()
 
 }

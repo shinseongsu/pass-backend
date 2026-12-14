@@ -1,0 +1,91 @@
+# rt (15단계, 08-데이터-관측.md 4.3·7.3): ClickHouse (real-time tables `rt`, `obs`, and the server logs `otel` of the
+# observe profile — one ClickHouse, 사용자 결정 2026-12-14) and a Flink session cluster running the five jobs of
+# data/flink-jobs. Included by ../docker-compose.yml. `pnpm infra:rt` (needs core), `pnpm infra:rt:stop`.
+# The observe profile starts ClickHouse too (log storage) but not Flink. Ports on 127.0.0.1 only.
+# Limits: ClickHouse 1.5GB, Flink 1GB + 1.6GB.
+x-flink: &flink
+  image: flink:2.3.1-scala_2.12-java21
+  profiles: [rt]
+  env_file: ../compose.local.env   # flink-start.sh keeps the ClickHouse writer password and drops the rest
+  entrypoint: ["/bin/sh", "/etc/pass-rt/flink-start.sh"]
+  volumes:
+    - ./flink-start.sh:/etc/pass-rt/flink-start.sh:ro
+    - flink-state:/opt/flink/state
+  environment:
+    PASS_KAFKA_BOOTSTRAP: kafka:29092
+    PASS_CLICKHOUSE_URL: http://clickhouse:8123
+    FLINK_PROPERTIES: |
+      jobmanager.rpc.address: flink-jobmanager
+      jobmanager.memory.process.size: 768m
+      taskmanager.memory.process.size: 1408m
+      taskmanager.numberOfTaskSlots: 6
+      parallelism.default: 1
+      state.backend.type: hashmap
+      execution.checkpointing.interval: 30s
+      execution.checkpointing.min-pause: 10s
+      execution.checkpointing.timeout: 5min
+      execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+      execution.checkpointing.dir: file:///opt/flink/state/checkpoints
+      execution.checkpointing.savepoint-dir: file:///opt/flink/state/savepoints
+      execution.checkpointing.num-retained: 2
+      restart-strategy.type: exponential-delay
+      web.submit.enable: false
+      metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
+      metrics.reporter.prom.port: 9249
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11.19.9-alpine
+    profiles: [rt, observe]
+    ports: ["127.0.0.1:8123:8123", "127.0.0.1:19000:9000"]
+    env_file: ../compose.local.env   # start.sh keeps PASS_CLICKHOUSE_PASSWORD (admin) and drops the rest
+    entrypoint: ["/bin/sh", "/etc/pass-rt/start.sh"]
+    volumes:
+      - ./clickhouse/start.sh:/etc/pass-rt/start.sh:ro
+      - ./clickhouse/config.xml:/etc/clickhouse-server/config.d/pass.xml:ro
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits: { nofile: { soft: 262144, hard: 262144 } }
+    healthcheck: { test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8123/ping"], interval: 5s, timeout: 3s, retries: 40 }
+    mem_limit: 1536m
+
+  clickhouse-init:
+    image: clickhouse/clickhouse-server:26.11.19.9-alpine
+    profiles: [rt, observe]
+    env_file: ../compose.local.env
+    entrypoint: ["/bin/sh", "/etc/pass-rt/clickhouse-init.sh"]
+    volumes:
+      - ./clickhouse-init.sh:/etc/pass-rt/clickhouse-init.sh:ro
+      - ../../data/clickhouse:/etc/pass-clickhouse/sql:ro
+    depends_on:
+      clickhouse: { condition: service_healthy }
+    restart: "no"
+
+  flink-jobmanager:
+    <<: *flink
+    command: ["jobmanager"]
+    ports: ["127.0.0.1:18081:8081"]
+    healthcheck: { test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8081/overview >/dev/null"], interval: 5s, timeout: 3s, retries: 40 }
+    mem_limit: 1g   # process size 768MB; 896MB was nearly full with five jobs (real run 2026-12-14)
+
+  flink-taskmanager:
+    <<: *flink
+    command: ["taskmanager"]
+    depends_on:
+      flink-jobmanager: { condition: service_healthy }
+    mem_limit: 1600m
+
+  flink-submit:
+    # Runs once: submits each job of the jar that is not running yet (`pnpm infra:rt` builds the jar first).
+    <<: *flink
+    env_file: []
+    entrypoint: ["/bin/sh", "/etc/pass-rt/flink-submit.sh"]
+    volumes:
+      - ./flink-submit.sh:/etc/pass-rt/flink-submit.sh:ro
+      - ../../data/flink-jobs/build/libs:/opt/pass/jobs:ro
+    depends_on:
+      flink-jobmanager: { condition: service_healthy }
+    restart: "no"
+
+volumes:
+  clickhouse-data: {}
+  flink-state: {}

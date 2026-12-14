@@ -1,0 +1,12 @@
+{
+  "market": "CRYPTO",
+  "symbol": "KRW-BTC",
+  "interval": "1m",
+  "source": "UPBIT",
+  "attribution": "업비트",
+  "visibility": "OWNER_ONLY",
+  "currency": "KRW",
+  "bars": [
+    {"openAt": "2026-12-12T03:00:00Z", "tradingDate": "2026-12-12", "open": "64447000", "high": "64450000", "low": "64440000", "close": "64448000.5"}
+  ]
+}

@@ -73,6 +73,8 @@ interface ExecutionEvents {
 /** `broker.account` through the outbox, in the caller's transaction (결정 B4). */
 interface AccountEvents {
     fun reset(previous: VirtualAccount, next: VirtualAccount, openingCash: java.math.BigDecimal, canceledOrders: Int)
+    /** `broker.account.corporate-action` (09 4.2-2): [kind] DIVIDEND_ENTITLED, DIVIDEND_PAID or SPLIT_ADJUSTED. */
+    fun corporateAction(account: VirtualAccount, entry: com.pass.broker.virtual.domain.CorporateActionEntry, kind: String, at: java.time.Instant)
 }
 
 /** Regular session now? null = unknown (instrument down); callers treat unknown as closed. */
@@ -92,4 +94,30 @@ interface LedgerAudit {
     fun balances(accountId: String): com.pass.broker.virtual.domain.LedgerTotals
     fun ledger(accountId: String): com.pass.broker.virtual.domain.LedgerTotals
     fun record(accountId: String, market: Market, differences: List<String>)
+    /** Open accounts whose new orders are stopped, with their last MISMATCH check (operators, 12단계). */
+    fun holds(): List<LedgerHold>
 }
+
+/** One held account for operators: IDs, market, why, and the totals that differed at the last check (no amounts of money). */
+data class LedgerHold(val accountId: String, val userId: String, val market: String, val hold: String, val differences: List<String>,
+                      val checkedAt: java.time.Instant?)
+
+/** 권리 (09 4.2-2). Entries are keyed (actionId, accountId); holder lookups read the ledger and positions with plain SQL. */
+interface CorporateActionStore {
+    /** `SELECT ... FOR UPDATE` on one entry, null when the account has none for this action. */
+    fun lock(actionId: String, accountId: String): com.pass.broker.virtual.domain.CorporateActionEntry?
+    fun insert(entry: com.pass.broker.virtual.domain.CorporateActionEntry)
+    fun save(entry: com.pass.broker.virtual.domain.CorporateActionEntry)
+    /** Open accounts of [market] whose ledger held [symbol] just before [cutoff]: account ID → quantity (> 0). */
+    fun holdersBefore(market: Market, symbol: String, cutoff: java.time.Instant): List<Holder>
+    /** Open accounts of [market] holding [symbol] now (quantity > 0). */
+    fun holdersNow(market: Market, symbol: String): List<String>
+    /** Accounts with an entry of [actionId] in [status]. */
+    fun accountsOf(actionId: String, status: com.pass.broker.virtual.domain.EntryStatus): List<String>
+    fun ofAccount(accountId: String, limit: Int): List<com.pass.broker.virtual.domain.CorporateActionEntry>
+    /** Distinct symbols held in open accounts of [market]. */
+    fun heldSymbols(market: Market): List<String>
+}
+
+/** One account that held a symbol: its ledger quantity at the cutoff, and the exchange of its position row (if any). */
+data class Holder(val accountId: String, val quantity: java.math.BigDecimal, val exchange: String?)

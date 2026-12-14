@@ -28,6 +28,9 @@ pass:
         callers: [market-server]
       - pattern: /internal/v1/broker/orderbooks/**
         callers: [market-server]
+      # 06 6-6 봉 (18단계 백테스트): market-server picks the source for strategy-server.
+      - pattern: /internal/v1/broker/bars/**
+        callers: [market-server]
       # 19-d: the KRW pair list (names, 유의·주의) for instrument's coin instruments.
       - pattern: /internal/v1/broker/markets/**
         callers: [instrument-server]
