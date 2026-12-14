@@ -17,12 +17,14 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.core.Ordered
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.server.PathContainer
 import org.springframework.http.server.reactive.HttpHandler
 import org.springframework.http.server.reactive.HttpHandlerDecoratorFactory
 import org.springframework.stereotype.Component
 import org.springframework.web.server.ServerWebExchange
 import org.springframework.web.server.WebFilter
 import org.springframework.web.server.WebFilterChain
+import org.springframework.web.util.pattern.PathPatternParser
 import reactor.core.publisher.Mono
 
 /**
@@ -57,16 +59,29 @@ class TraceHeaderFilter : WebFilter, Ordered {
  * The internal and actuator paths never pass through the entrance (02 6.1.8). WebFlux applies this filter to the separate
  * management port too, so `/actuator` is let through only for a request that arrived on that port (127.0.0.1:18090, where
  * Prometheus reads it — 08 11.1, 10단계); on the entrance port it stays 404.
+ * Paths this entrance does not serve ([GatewaySettings.Paths]: user, stream or admin) are 404 here too, before any login check.
  */
 @Component
-class BlockedPathFilter(@Value("\${management.server.port:-1}") private val managementPort: Int) : WebFilter, Ordered {
+class BlockedPathFilter(
+    @Value("\${management.server.port:-1}") private val managementPort: Int,
+    settings: GatewaySettings,
+) : WebFilter, Ordered {
+    private val include = settings.paths.include.map(PathPatternParser.defaultInstance::parse)
+    private val exclude = settings.paths.exclude.map(PathPatternParser.defaultInstance::parse)
+
     override fun getOrder() = Ordered.HIGHEST_PRECEDENCE + 110
 
     override fun filter(exchange: ServerWebExchange, chain: WebFilterChain): Mono<Void> {
         val path = ExchangeAttributes.path(exchange)
         val management = managementPort > 0 && exchange.request.localAddress?.port == managementPort
         if (management && path.startsWith("/actuator")) return chain.filter(exchange)
-        return if (path.startsWith("/internal/") || path == "/internal" || path.startsWith("/actuator")) notFound(exchange) else chain.filter(exchange)
+        val blocked = path.startsWith("/internal/") || path == "/internal" || path.startsWith("/actuator") || !serves(path)
+        return if (blocked) notFound(exchange) else chain.filter(exchange)
+    }
+
+    private fun serves(path: String): Boolean {
+        val container = PathContainer.parsePath(path)
+        return (include.isEmpty() || include.any { it.matches(container) }) && exclude.none { it.matches(container) }
     }
 }
 

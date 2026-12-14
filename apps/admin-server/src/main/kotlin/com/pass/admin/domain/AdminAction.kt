@@ -24,6 +24,7 @@ enum class AdminAction(val targetServer: String, val targetType: String, val otp
     INSIGHT_REINDEX("insight-server", "INSIGHT_INDEX", false),
 }
 
-enum class AuditPhase { REQUESTED, COMPLETED }
+/** REQUESTED·COMPLETED: the two lines of an action. READ: the one line of a customer lookup (02 6.3.1 — nothing changes, no gap). */
+enum class AuditPhase { REQUESTED, COMPLETED, READ }
 
 enum class AuditResult { REQUESTED, SUCCEEDED, FAILED, REJECTED, UNKNOWN }

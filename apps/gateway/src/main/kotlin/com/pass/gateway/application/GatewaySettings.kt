@@ -14,12 +14,22 @@ data class GatewaySettings(
     val rateLimit: RateLimit = RateLimit(),
     val migration: Migration = Migration(),
     val sse: Sse = Sse(),
+    val paths: Paths = Paths(),
 ) {
+    /**
+     * Which paths this entrance serves (사용자 결정 2026-12-14: one gateway program started three times as `user`,
+     * `stream` and `admin`, 02 6.1.0). Anything else is 404 before the login check, so the customer entrance never
+     * answers for the operator API and the other way round. Spring path patterns; an empty [include] serves every path.
+     */
+    data class Paths(val include: List<String> = emptyList(), val exclude: List<String> = emptyList())
+
     /** SSE relay rules (02 6.1.4). The per-user stream count is kept by each SSE server (market StreamHub, 6 per user). */
     data class Sse(
         val paths: List<String> = listOf("/api/v1/market/stream", "/api/v1/accounts/stream"),
         val sessionCheckInterval: java.time.Duration = java.time.Duration.ofSeconds(60),
         val heartbeatTimeout: java.time.Duration = java.time.Duration.ofSeconds(45),
+        /** Open streams this entrance relays at once; the next one gets 503 `STREAMS_FULL`. 0 = no limit. */
+        val maxOpenStreams: Int = 0,
     )
 
     data class RateLimit(

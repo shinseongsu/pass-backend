@@ -32,6 +32,8 @@ class GatewayPathBypassTests {
             registry.add("pass.env.enabled") { "false" }
             registry.add("pass.internal-api.secret") { Base64.getEncoder().encodeToString(key) }
             registry.add("management.server.port") { "0" }
+            registry.add("pass.gateway.paths.include") { "/**" }
+            registry.add("pass.gateway.paths.exclude") { "" }
             registry.add("spring.cloud.gateway.server.webflux.routes[0].id") { "account-balance" }
             registry.add("spring.cloud.gateway.server.webflux.routes[0].uri") { upstream.baseUrl }
             registry.add("spring.cloud.gateway.server.webflux.routes[0].predicates[0]") { "Path=/api/account" }

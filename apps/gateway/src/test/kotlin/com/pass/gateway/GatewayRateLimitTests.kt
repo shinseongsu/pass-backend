@@ -13,6 +13,8 @@ import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = [
     "pass.env.enabled=false", "management.server.port=0", "pass.gateway.rate-limit.anon-per-minute=2",
+    // Paths an entrance does not serve are 404 before the limit; this test counts anonymous calls on any path.
+    "pass.gateway.paths.include=/**", "pass.gateway.paths.exclude=",
     "pass.gateway.rate-limit.order-per-minute=2", "pass.gateway.rate-limit.write-per-minute=100",
     "pass.internal-api.secret=dGVzdC1vbmx5LWludGVybmFsLWtleS0zMi1ieXRlcyE=",
 ])

@@ -37,6 +37,12 @@ class GatewayEndToEndTests {
             registry.add("pass.env.enabled") { "false" }
             registry.add("pass.internal-api.secret") { Base64.getEncoder().encodeToString(key) }
             registry.add("management.server.port") { "0" }
+            // One app serving both /api and /admin/v1 (the shared rules); each entrance's own paths: GatewayProfileRoutingTests.
+            registry.add("pass.gateway.paths.include") { "/**" }
+            registry.add("pass.gateway.paths.exclude") { "" }
+            registry.add("spring.cloud.gateway.server.webflux.globalcors.cors-configurations.[/**].allowed-origins") {
+                "http://localhost:3000,http://localhost:3003"
+            }
             // A list overridden here replaces the whole list from application.yaml, so each route is complete.
             registry.add("spring.cloud.gateway.server.webflux.routes[0].id") { "account-balance" }
             registry.add("spring.cloud.gateway.server.webflux.routes[0].uri") { upstream.baseUrl }
@@ -207,6 +213,16 @@ class GatewayEndToEndTests {
         val me = send("/admin/v1/auth/me", "GET", "", "Cookie", "pass_admin_at=$operator")
         assertEquals(200, me.statusCode())
         assertEquals("op-1", upstream.seen.last().headers["x-pass-user-id"])
+    }
+
+    @Test
+    fun `operator and customer login cookies never reach the other login (three entrances share localhost cookies)`() {
+        send("/admin/v1/auth/login", "POST", "{}", "Origin", "http://localhost:3003", "Cookie", "pass_at=u; pass_rt=r; pass_admin_at=a")
+        assertEquals("pass_admin_at=a", upstream.seen.last().headers["cookie"])
+        send("/api/v1/auth/login", "POST", "{}", "Origin", "http://localhost:3000", "Cookie", "pass_did=d; pass_admin_at=a")
+        assertEquals("pass_did=d", upstream.seen.last().headers["cookie"])
+        send("/admin/v1/auth/logout", "POST", "{}", "Origin", "http://localhost:3003", "Cookie", "pass_at=u")
+        assertNull(upstream.seen.last().headers["cookie"])
     }
 
     @Test

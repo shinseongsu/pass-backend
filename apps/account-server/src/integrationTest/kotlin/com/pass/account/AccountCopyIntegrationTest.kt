@@ -336,7 +336,16 @@ class AccountCopyIntegrationTest {
         // The old round is not reconciled again even with an event after its last reconcile.
         store.touched(user, old, java.time.Instant.now())
         assertThat(store.needingReconcile(1000).map { it.accountId }).doesNotContain(old)
+        // 관리자 고객 조회 (02 6.3.1): both rounds for the reset history, the balance of the current one only, nobody else's.
+        val admin = adminAccounts.accounts(user)
+        assertThat(admin.map { it.accountId to it.closeReason }).containsExactly(next to null, old to "RESET")
+        assertThat(admin.first().balance!!.totalAssets).isEqualTo("10000000")
+        assertThat(admin.last().balance).isNull()
+        assertThat(admin.last().holdings).isEmpty()
+        assertThat(adminAccounts.accounts("01a2a0e0-0000-7000-8000-0000000000ff")).isEmpty()
     }
+
+    @Autowired lateinit var adminAccounts: com.pass.account.application.AdminAccountQueries
 
     @Autowired lateinit var orphans: com.pass.account.application.copy.OrphanOrderSweep
 

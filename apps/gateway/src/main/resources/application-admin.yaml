@@ -1,0 +1,50 @@
+# The admin entrance (사용자 결정 2026-12-14, 02-입구-인증-관리.md 6.1.0): the same gateway program started with the
+# `admin` profile on 8190 for the admin screen (3003) only. It serves /admin/v1 alone and takes only operator tokens
+# (`pass_admin_at`, AccessPolicy); customer paths are 404 here, and the operator API is 404 on the customer entrance.
+spring:
+  application:
+    # The signed caller name (X-Pass-Caller). admin-server and auth's /admin/v1/auth admit only this name.
+    name: gateway-admin
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              "[/**]":
+                allowed-origins: [http://localhost:3003, http://127.0.0.1:3003]
+                allowed-methods: [GET, POST, PUT, PATCH, DELETE]
+                allowed-headers: [Content-Type]
+                allow-credentials: true
+          routes:
+            # Operator login (09 16장). Its cookie pass_admin_at is scoped to /admin/v1 by auth-server.
+            - id: auth-admin
+              uri: http://127.0.0.1:8081
+              predicates:
+                - Path=/admin/v1/auth/**
+            # KIS paper balance for operators (아키텍처 Q-1): a US balance pages three exchanges 1 s apart in broker-kis, so
+            # 30 s like the customers' /api/account (admin → broker-kis 25 s). Listed before `admin` so it wins.
+            - id: admin-kis-balance
+              uri: http://127.0.0.1:8091
+              predicates:
+                - Path=/admin/v1/brokers/kis/balance
+              metadata:
+                response-timeout: 30000
+            # Admin API (02 6.3, 12단계): operator token only (AccessPolicy), after auth-admin so /admin/v1/auth stays with auth.
+            # Never retried: every admin write is an audited action (one call, one pair of audit lines).
+            - id: admin
+              uri: http://127.0.0.1:8091
+              predicates:
+                - Path=/admin/v1/**
+server:
+  port: 8190
+management:
+  server:
+    port: 18092
+pass:
+  gateway:
+    # Only the admin screen; writes to /admin/v1 are checked against admin-origins (OriginCheckFilter).
+    allowed-origins: [http://localhost:3003, http://127.0.0.1:3003]
+    paths:
+      include: [/admin/v1/**]
+      exclude: []

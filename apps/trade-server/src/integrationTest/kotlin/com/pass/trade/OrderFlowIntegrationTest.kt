@@ -294,5 +294,41 @@ class OrderFlowIntegrationTest {
         assertThat(api.call("POST", "/api/v1/orders", user, body(account), caller = "account-server").status).isEqualTo(403)
     }
 
+    @Test
+    fun `operators search orders by member and page by cursor, see events and fills, and never another member's order (02 6_3_1)`() {
+        val (user, account) = user()
+        val (other, otherAccount) = user()
+        val first = place(user, body(account)).json["orderId"].asString()
+        val second = place(user, body(account, symbol = "000660")).json["orderId"].asString()
+        val theirs = place(other, body(otherAccount)).json["orderId"].asString()
+        val operator = UuidV7.next().toString()
+        fun admin(path: String) = api.call("GET", path, operator, caller = "admin-server")
+
+        val page = admin("/internal/v1/admin/orders?userId=$user&limit=1")
+        assertThat(page.status).isEqualTo(200)
+        assertThat(each(page.json["orders"]) { it["order"]["orderId"].asString() }).containsExactly(second)
+        assertThat(page.json["orders"][0]["userId"].asString()).isEqualTo(user)
+        val rest = admin("/internal/v1/admin/orders?userId=$user&limit=1&cursor=${page.json["nextCursor"].asString()}")
+        assertThat(each(rest.json["orders"]) { it["order"]["orderId"].asString() }).containsExactly(first)
+        assertThat(rest.json["nextCursor"].isNull).isTrue()
+        val rejected = admin("/internal/v1/admin/orders?userId=$user&status=REJECTED")
+        assertThat(each(rejected.json["orders"]) { it["order"]["rejectCode"].asString() }).containsExactly("DAILY_COUNT_EXCEEDED")
+
+        val detail = admin("/internal/v1/admin/orders/$first?userId=$user")
+        assertThat(detail.json["row"]["source"].asString()).isEqualTo("manual")
+        assertThat(each(detail.json["events"]) { it["to"].asString() }).containsExactly("CREATED", "SENDING", "ACCEPTED")
+        assertThat(detail.json["fills"].size()).isZero()
+        // Opened under another member: not found, as if it did not exist.
+        assertThat(admin("/internal/v1/admin/orders/$theirs?userId=$user").json["code"].asString()).isEqualTo("ORDER_NOT_FOUND")
+        // Without a member or an account the period must be given and short.
+        assertThat(admin("/internal/v1/admin/orders?symbol=005930").json["code"].asString()).isEqualTo("PERIOD_REQUIRED")
+        val now = Instant.now()
+        val recent = admin("/internal/v1/admin/orders?symbol=005930&limit=100&from=${now.minusSeconds(3600)}&to=${now.plusSeconds(60)}")
+        assertThat(each(recent.json["orders"]) { it["order"]["orderId"].asString() }).contains(first, theirs).doesNotContain(second)
+        assertThat(api.call("GET", "/internal/v1/admin/orders?userId=$user", operator, caller = "gateway").status).isEqualTo(403)
+    }
+
+    private fun each(list: tools.jackson.databind.JsonNode, value: (tools.jackson.databind.JsonNode) -> String) = (0 until list.size()).map { value(list[it]) }
+
     private fun status(orderId: String) = jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String::class.java, orderId)
 }

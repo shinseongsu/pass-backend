@@ -3,6 +3,7 @@ package com.pass.admin
 import com.pass.admin.application.AdminRefusal
 import com.pass.admin.application.AuditChainService
 import com.pass.admin.application.port.AdminTargets
+import com.pass.admin.application.port.CustomerLookups
 import com.pass.admin.application.port.OtpCheck
 import com.pass.admin.application.port.TargetFailure
 import com.pass.contracts.event.EventTypes
@@ -95,6 +96,29 @@ class AdminIntegrationTest {
             override fun runInsightSource(code: String) = mapOf<String, Any?>("result" to "OK").also { calls += "insight-run-$code" }
             override fun reindexInsight() = mapOf<String, Any?>("documents" to 3).also { calls += "insight-reindex" }
         }
+
+        companion object {
+            const val MEMBER = "01a2b0e1-2345-7abc-8def-9a8b7c6d50a1"
+            val lookups = CopyOnWriteArrayList<String>()
+        }
+
+        /** 고객 조회 (02 6.3.1): the owner servers' answers; ledger 404 for an account that is not this member's. */
+        @Bean @Primary
+        fun fakeLookups(): CustomerLookups = object : CustomerLookups {
+            override fun searchMembers(conditions: Map<String, Any?>): Map<String, Any?> {
+                lookups += "search:${conditions["email"]}:${conditions["joinedFrom"]}"
+                return mapOf("members" to listOf(mapOf("userId" to MEMBER, "emailMasked" to "ab***@example.com")), "nextCursor" to MEMBER)
+            }
+            override fun member(userId: String) = mapOf<String, Any?>("userId" to userId, "emailMasked" to "ab***@example.com")
+            override fun memberEmail(userId: String) = mapOf<String, Any?>("userId" to userId, "email" to "abcd@example.com").also { lookups += "email" }
+            override fun accounts(userId: String) = mapOf<String, Any?>("accounts" to listOf(mapOf("accountId" to "a1"), mapOf("accountId" to "a2")))
+            override fun ledger(userId: String, accountId: String, query: Map<String, String?>): Map<String, Any?> =
+                if (accountId.endsWith("0bad")) throw TargetFailure(TargetFailure.Kind.REJECTED, "broker-virtual-server", 404, "ACCOUNT_NOT_FOUND")
+                else mapOf("lines" to emptyList<Any>(), "nextCursor" to null)
+            override fun orders(query: Map<String, String?>) = mapOf<String, Any?>("orders" to listOf(mapOf("userId" to MEMBER)),
+                "nextCursor" to null).also { lookups += "orders:${query["from"]}:${query["to"]}" }
+            override fun order(orderId: String, userId: String?) = mapOf<String, Any?>("row" to mapOf("userId" to MEMBER))
+        }
     }
 
     @Autowired lateinit var jdbc: JdbcTemplate
@@ -105,9 +129,9 @@ class AdminIntegrationTest {
     private val mapper = JsonMapper()
     private val operator = "01a2b0e0-0000-7000-8000-0000000000d1"
 
-    private class Answer(val status: Int, val json: JsonNode)
+    private class Answer(val status: Int, val json: JsonNode, val headers: Map<String, List<String>> = emptyMap())
 
-    private fun call(method: String, path: String, body: Any? = null, caller: String = "gateway", user: String? = operator): Answer {
+    private fun call(method: String, path: String, body: Any? = null, caller: String = "gateway-admin", user: String? = operator): Answer {
         val bytes = body?.let { mapper.writeValueAsBytes(it) } ?: ByteArray(0)
         val now = System.currentTimeMillis() / 1000
         val builder = HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path"))
@@ -118,7 +142,7 @@ class AdminIntegrationTest {
         if (user != null) builder.header(InternalHeaders.USER_ID, user)
         val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString())
         val json = runCatching { mapper.readTree(response.body().ifBlank { "{}" }) }.getOrElse { mapper.createObjectNode() }
-        return Answer(response.statusCode(), json)
+        return Answer(response.statusCode(), json, response.headers().map())
     }
 
     private fun lines(operationId: String) =
@@ -181,6 +205,8 @@ class AdminIntegrationTest {
     @Test
     fun `only the gateway's signed calls get in, and bad IDs never reach a target`() {
         assertThat(call("GET", "/admin/v1/kill-switch", caller = "trade-server").status).isEqualTo(403)
+        // The customer entrance never reaches the admin API (three entrances, 사용자 결정 2026-12-14).
+        assertThat(call("GET", "/admin/v1/kill-switch", caller = "gateway").status).isEqualTo(403)
         assertThat(call("POST", "/admin/v1/orders/..%2F..%2Fx/recheck", mapOf("reason" to "x")).status).isIn(400, 404)
         assertThat(call("POST", "/admin/v1/ledger/checks", mapOf("market" to "MOON", "reason" to "x")).json["code"].asString())
             .isEqualTo("MARKET_INVALID")
@@ -199,6 +225,50 @@ class AdminIntegrationTest {
         assertThat(fakes.calls).doesNotContain("ca-confirm")
         assertThat(jdbc.queryForList("SELECT phase FROM admin_audit_log WHERE action = 'CORPORATE_ACTION_HOLD' AND target_id = ? ORDER BY id",
             String::class.java, action)).containsExactly("REQUESTED", "COMPLETED")
+    }
+
+    @Test
+    fun `customer lookups need a reason, leave one READ line each with masked conditions, and send no event`() {
+        val search = call("POST", "/admin/v1/members/search", mapOf("reason" to "고객 문의 1214-03", "email" to "ABCD@example.com",
+            "joinedFrom" to "2026-12-01"))
+        assertThat(search.status).isEqualTo(200)
+        assertThat(search.json["members"][0]["emailMasked"].asString()).isEqualTo("ab***@example.com")
+        // The fragment goes to auth lower-cased; the Seoul day starts at 15:00 UTC the day before.
+        assertThat(Fakes.lookups).contains("search:abcd@example.com:2026-11-30T15:00:00Z")
+        val readId = search.json["readId"].asString()
+        val line = jdbc.queryForMap("SELECT phase, action, result, reason, request_json, after_json, step_up FROM admin_audit_log WHERE operation_id = ?", readId)
+        assertThat(line["phase"]).isEqualTo("READ")
+        assertThat(line["action"]).isEqualTo("MEMBER_SEARCH")
+        assertThat(line["reason"]).isEqualTo("고객 문의 1214-03")
+        assertThat(line["request_json"].toString()).contains("ab***@example.com").doesNotContain("abcd@")
+        assertThat(line["after_json"].toString()).contains(Fakes.MEMBER, "\"more\": \"true\"")
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_log WHERE operation_id = ?", Int::class.java, readId)).isEqualTo(1)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE aggregate_id = ?", Int::class.java, readId)).isZero()
+
+        val before = jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_log", Int::class.java)
+        assertThat(call("GET", "/admin/v1/members/${Fakes.MEMBER}").json["code"].asString()).isEqualTo("REASON_REQUIRED")
+        assertThat(call("POST", "/admin/v1/members/${Fakes.MEMBER}/email", mapOf("reason" to "본인 확인")).status).isEqualTo(428)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_log", Int::class.java)).isEqualTo(before)
+        assertThat(call("POST", "/admin/v1/members/${Fakes.MEMBER}/email", mapOf("reason" to "본인 확인", "otp" to "000000")).status).isEqualTo(403)
+        assertThat(Fakes.lookups).doesNotContain("email")
+        val email = call("POST", "/admin/v1/members/${Fakes.MEMBER}/email", mapOf("reason" to "본인 확인", "otp" to "123456"))
+        assertThat(email.json["email"].asString()).isEqualTo("abcd@example.com")
+        assertThat(email.headers).containsEntry("cache-control", listOf("no-store"))
+        assertThat(jdbc.queryForList("SELECT result FROM admin_audit_log WHERE action = 'MEMBER_EMAIL_VIEW' ORDER BY id", String::class.java))
+            .containsExactly("REJECTED", "SUCCEEDED")
+
+        val reason = "reason=%EB%AC%B8%EC%9D%98"
+        assertThat(call("GET", "/admin/v1/members/${Fakes.MEMBER}/accounts?$reason").json["accounts"].size()).isEqualTo(2)
+        val other = call("GET", "/admin/v1/members/${Fakes.MEMBER}/accounts/01a2b0e1-2345-7abc-8def-9a8b7c6d0bad/ledger?$reason")
+        assertThat(other.status).isEqualTo(404)
+        assertThat(jdbc.queryForObject("SELECT error_code FROM admin_audit_log WHERE action = 'LEDGER_VIEW' ORDER BY id DESC LIMIT 1", String::class.java))
+            .isEqualTo("ACCOUNT_NOT_FOUND")
+        assertThat(call("GET", "/admin/v1/orders?$reason&from=2026-01-01&to=2026-12-14").json["code"].asString()).isEqualTo("PERIOD_TOO_LONG")
+        assertThat(call("GET", "/admin/v1/orders?$reason&from=2026-12-08&to=2026-12-14").status).isEqualTo(200)
+        assertThat(Fakes.lookups).contains("orders:2026-12-07T15:00:00Z:2026-12-14T15:00:00Z")
+        assertThat(call("GET", "/admin/v1/orders/01a2b0e1-2345-7abc-8def-9a8b7c6dc0de?$reason&userId=${Fakes.MEMBER}").status).isEqualTo(200)
+        assertThat(jdbc.queryForObject("SELECT after_json FROM admin_audit_log WHERE action = 'ORDER_VIEW'", String::class.java)).contains(Fakes.MEMBER)
+        assertThat(chain.check().brokenAt).isNull()
     }
 
     @Test

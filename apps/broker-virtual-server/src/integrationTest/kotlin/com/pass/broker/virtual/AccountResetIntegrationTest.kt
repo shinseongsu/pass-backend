@@ -136,4 +136,30 @@ class AccountResetIntegrationTest {
         // 주식 계좌는 장중이라 거부
         assertThat(reset(user, account(user, "DOMESTIC")["accountId"].asString()).json["code"].asString()).isEqualTo("RESET_MARKET_OPEN")
     }
+
+    @Test
+    fun `operators read one member's ledger newest first by cursor and type, never under another member (02 6_3_1)`() {
+        val user = UuidV7.next().toString()
+        val accountId = account(user, "DOMESTIC")["accountId"].asString()
+        hours.answer = true
+        api.call("POST", "/internal/v1/broker/orders", user, api.order(UuidV7.next().toString(), accountId, "BUY", "LIMIT", "10", "10000"))
+        val operator = UuidV7.next().toString()
+        fun ledger(query: String, caller: String = "admin-server") =
+            api.call("GET", "/internal/v1/broker/admin/accounts/$accountId/ledger?$query", operator, caller = caller)
+        fun types(answer: VirtualApi.Answer) = (0 until answer.json["lines"].size()).map { answer.json["lines"][it]["entryType"].asString() }
+
+        val first = ledger("userId=$user&limit=1")
+        assertThat(first.status).withFailMessage(first.json.toString()).isEqualTo(200)
+        assertThat(types(first)).containsExactly("RESERVE")
+        assertThat(first.json["market"].asString()).isEqualTo("DOMESTIC")
+        val rest = ledger("userId=$user&limit=1&cursor=${first.json["nextCursor"].asString()}")
+        assertThat(types(rest)).containsExactly("OPENING_DEPOSIT")
+        assertThat(rest.json["lines"][0]["cashAfter"].asString()).isEqualTo("10000000")
+        assertThat(rest.json["nextCursor"].isNull).isTrue()
+        assertThat(types(ledger("userId=$user&type=OPENING_DEPOSIT,FEE"))).containsExactly("OPENING_DEPOSIT")
+        // Another member's ID with this account: as if the account did not exist. Only admin-server may read.
+        assertThat(ledger("userId=${UuidV7.next()}").json["code"].asString()).isEqualTo("ACCOUNT_NOT_FOUND")
+        assertThat(ledger("userId=$user", caller = "account-server").status).isEqualTo(403)
+        assertThat(ledger("userId=$user&type=MOON").json["code"].asString()).isEqualTo("TYPE_INVALID")
+    }
 }

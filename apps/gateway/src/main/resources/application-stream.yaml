@@ -1,0 +1,62 @@
+# The stream entrance (사용자 결정 2026-12-14, 02-입구-인증-관리.md 6.1.0): the same gateway program started with the
+# `stream` profile on 8180. It relays only the long-lived SSE streams and the stream's symbol list, so thousands of open
+# connections never share a server or an upstream pool with ordinary API calls. Login check, signing, trace ID, rate
+# limits and the SSE rules (6.1.4) are the same code as the customer entrance (8080).
+spring:
+  application:
+    # The signed caller name (X-Pass-Caller). market and account admit it on their stream paths only.
+    name: gateway-stream
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 500
+            # One upstream connection per open stream: a fixed pool sized like the stream cap below, and a short wait
+            # for a free connection instead of queueing behind streams that never end.
+            pool:
+              type: fixed
+              max-connections: 2000
+              acquire-timeout: 2000
+          globalcors:
+            cors-configurations:
+              "[/**]":
+                allowed-origins: [http://localhost:3000, http://127.0.0.1:3000]
+                allowed-methods: [GET, PUT]
+                allowed-headers: [Content-Type]
+                allow-credentials: true
+          routes:
+            # Dashboard SSE (04 6.5): no response time limit (market sends ": ping" every 15s) and no retry.
+            - id: market-stream
+              uri: http://127.0.0.1:8083
+              predicates:
+                - Path=/api/v1/market/stream
+              metadata:
+                response-timeout: -1
+            # The open stream's symbol list (04 6.2, PUT). Same server and entrance as the stream it changes; never retried.
+            - id: market-streams
+              uri: http://127.0.0.1:8083
+              predicates:
+                - Path=/api/v1/market/streams/**
+              metadata:
+                response-timeout: 5000
+            # Account SSE (03 6.2, 9-d): no answer time limit (account sends `heartbeat` every 15s) and no retry.
+            - id: account-stream
+              uri: http://127.0.0.1:8082
+              predicates:
+                - Path=/api/v1/accounts/stream
+              metadata:
+                response-timeout: -1
+server:
+  port: 8180
+management:
+  server:
+    port: 18091
+pass:
+  gateway:
+    paths:
+      include: [/api/v1/market/stream, /api/v1/market/streams/**, /api/v1/accounts/stream]
+      exclude: []
+    sse:
+      # Streams relayed at once by this entrance; the next one gets 503 STREAMS_FULL (market also keeps 6 per user).
+      max-open-streams: 2000

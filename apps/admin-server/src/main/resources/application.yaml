@@ -37,8 +37,9 @@ pass:
     # /admin/v1/** only from the gateway (signed, operator token checked there). Nothing internal is offered.
     protected-path-prefixes: [/internal/, /admin/]
     allowed-callers:
+      # Only the admin entrance (8190, 사용자 결정 2026-12-14, 02 6.1.0); the customer entrance never routes /admin/v1.
       - pattern: /admin/v1/**
-        callers: [gateway]
+        callers: [gateway-admin]
     # Each server's admin API (02 6.3): 10 s, never retried — an action is one call and one pair of audit lines.
     # Reads (GET) with get-retries 1 are sent once more when the connection failed or the answer timed out (RestInternalClient).
     # Broker health (`GET /admin/v1/brokers`) does not use these limits: 2 s each, no retry, all at once (아키텍처 Q-1).
@@ -57,6 +58,12 @@ pass:
         base-url: http://127.0.0.1:8084
         connect-timeout: 500ms
         read-timeout: 10s
+        get-retries: 1
+      # 관리자 고객 조회 (02 6.3.1): a member's virtual accounts from the copy (Vitess), read-only.
+      account-server:
+        base-url: http://127.0.0.1:8082
+        connect-timeout: 500ms
+        read-timeout: 5s
         get-retries: 1
       broker-virtual-server:
         base-url: http://127.0.0.1:8094

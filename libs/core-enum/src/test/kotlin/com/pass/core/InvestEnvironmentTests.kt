@@ -38,7 +38,7 @@ class InvestEnvironmentTests {
     @Test
     fun `server names are unique and every server belongs to a tier`() {
         assertEquals(ServerName.entries.size, ServerName.entries.map { it.id }.toSet().size)
-        assertEquals(19, ServerName.entries.size)
+        assertEquals(21, ServerName.entries.size)
         assertEquals(ServerName.BROKER_FAKE, ServerName.fromId("broker-fake-server"))
         assertEquals(SystemTier.CORE_LEDGER, ServerName.BROKER_VIRTUAL.tier)
         assertTrue(ServerName.entries.filter { it.id.startsWith("broker-") && it != ServerName.BROKER_VIRTUAL }.all { it.tier == SystemTier.EXTERNAL })

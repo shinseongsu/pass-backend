@@ -71,11 +71,17 @@ pass:
     # The screen API is reachable only through the gateway (signed calls), not directly.
     protected-path-prefixes: [/internal/, /api/]
     allowed-callers:
+      # The account stream comes only through the stream entrance (사용자 결정 2026-12-14, 02 6.1.0). Before `/api/**`.
+      - pattern: /api/v1/accounts/stream
+        callers: [gateway-stream]
       - pattern: /api/**
         callers: [gateway]
       # 05 6-7 11·12번 (9-d). corporate-action (03 6.3) joins in its stage. The owner is the signed X-Pass-User-Id.
       - pattern: /internal/v1/accounts/*/risk-snapshot
         callers: [risk-server]
+      # 관리자 고객 조회 (02 6.3.1, 2026-12-14): a member's accounts from the copy, read-only.
+      - pattern: /internal/v1/admin/**
+        callers: [admin-server]
     targets:
       # Virtual accounts (09 6.2): screen reads in DIRECT/COMPARE, and the copy's balance pulls (03 9.2).
       broker-virtual-server:

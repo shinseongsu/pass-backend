@@ -84,3 +84,24 @@ data class ConsumedEvent(
     val eventId: String, val eventType: String, val topic: String, val partition: Int, val offset: Long,
     val aggregateId: String, val aggregateVersion: Long,
 )
+
+/** What operators search orders by (02 6.3.1). [after] is the last order ID of the page before (UUID v7, newest first). */
+data class OrderSearch(
+    val userId: String?, val accountId: String?, val symbol: String?, val status: com.pass.core.OrderStatus?,
+    val from: Instant?, val to: Instant?, val after: String?, val limit: Int,
+)
+
+/** One `order_event` row as operators see it: allow-listed `detail` keys only. */
+data class OrderEventLine(
+    val version: Long, val type: String, val from: String?, val to: String, val cause: String, val rejectKind: String?,
+    val rejectCode: String?, val attention: String?, val traceId: String?, val at: Instant,
+)
+
+data class OrderFillLine(val executionNo: String, val quantity: BigDecimal, val price: BigDecimal, val executedAt: Instant)
+
+/** Operators' read-only order lookups (02 6.3.1). Nothing here locks or writes. */
+interface AdminOrderReads {
+    fun search(criteria: OrderSearch): List<TradeOrder>
+    fun events(orderId: String): List<OrderEventLine>
+    fun fills(orderId: String): List<OrderFillLine>
+}

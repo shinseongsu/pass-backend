@@ -108,7 +108,7 @@ groups:
             relativeTimeRange: {from: 600, to: 0}
             datasourceUid: pass-prometheus
             model:
-              expr: 'min(up{job="pass-servers",server=~"gateway|auth-server|account-server|market-server|trade-server|risk-server|instrument-server|broker-virtual-server|notification-server"})'
+              expr: 'min(up{job="pass-servers",server=~"gateway|gateway-stream|gateway-admin|auth-server|account-server|market-server|trade-server|risk-server|instrument-server|broker-virtual-server|notification-server"})'
               instant: true
               refId: A
           - refId: C

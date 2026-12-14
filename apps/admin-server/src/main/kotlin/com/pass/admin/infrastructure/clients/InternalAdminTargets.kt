@@ -2,9 +2,7 @@ package com.pass.admin.infrastructure.clients
 
 import com.pass.admin.application.port.AdminTargets
 import com.pass.admin.application.port.TargetFailure
-import com.pass.support.internalapi.InternalCallFailure
 import com.pass.support.internalapi.InternalClients
-import com.pass.support.internalapi.InternalFailureKind
 import java.util.concurrent.Executors
 import org.slf4j.MDC
 import org.springframework.stereotype.Component
@@ -106,17 +104,7 @@ class InternalAdminTargets(private val clients: InternalClients, private val hea
     private fun post(target: String, path: String, body: Any): Map<String, Any?> =
         call(target) { clients.forTarget(target).post(path, body, Map::class.java) as Map<String, Any?> }
 
-    private fun <T> call(target: String, block: () -> T): T = try { block() } catch (failure: InternalCallFailure) {
-        val status = failure.status
-        val kind = when {
-            failure.kind == InternalFailureKind.NOT_SENT -> TargetFailure.Kind.NOT_SENT
-            failure.kind == InternalFailureKind.UNKNOWN -> TargetFailure.Kind.UNKNOWN
-            failure.kind == InternalFailureKind.REJECTED && status != 401 && status != 403 -> TargetFailure.Kind.REJECTED
-            failure.kind == InternalFailureKind.RATE_LIMITED -> TargetFailure.Kind.REJECTED
-            else -> TargetFailure.Kind.FAILED
-        }
-        throw TargetFailure(kind, target, status, failure.problem?.code)
-    }
+    private fun <T> call(target: String, block: () -> T): T = targetCall(target, block)
 
     /**
      * One word per server: its own `status`, else the worst of its environments (broker-kis answers per environment), else

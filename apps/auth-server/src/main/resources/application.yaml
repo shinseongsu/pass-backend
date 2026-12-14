@@ -132,15 +132,20 @@ pass:
     # Customer API only through the gateway; the key list only for the gateway (02 6.2).
     protected-path-prefixes: [/internal/, /api/, /admin/]
     allowed-callers:
+      # Three entrances (사용자 결정 2026-12-14, 02 6.1.0): customer login through `gateway`, operator login only through
+      # `gateway-admin`; every entrance checks tokens with the key list.
       - pattern: /api/**
         callers: [gateway]
       - pattern: /admin/v1/auth/**
-        callers: [gateway]
+        callers: [gateway-admin]
       - pattern: /internal/v1/auth/jwks
-        callers: [gateway]
+        callers: [gateway, gateway-stream, gateway-admin]
       # The OTP typed again for a risky admin action (02 6.3, 09 16장).
       - pattern: /internal/v1/auth/operators/otp-check
         callers: [admin-server]
       # The customer's one-time step-up, used by the server doing the action (07 A6: 전략 켜기, 사용자 결정 2026-12-13).
       - pattern: /internal/v1/auth/step-up/consume
         callers: [strategy-server]
+      # 관리자 고객 조회 (02 6.3.1, 2026-12-14): member search, detail and the full email (after the operator's OTP).
+      - pattern: /internal/v1/admin/members/**
+        callers: [admin-server]

@@ -21,6 +21,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 
@@ -28,6 +29,7 @@ import org.springframework.test.context.DynamicPropertySource
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestAuth.Beans::class)
 @ExtendWith(OutputCaptureExtension::class)
+@ActiveProfiles("stream")
 class GatewaySseTests {
     companion object {
         private val key = ByteArray(32) { 5 }

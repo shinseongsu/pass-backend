@@ -66,3 +66,23 @@ interface AdminTargets {
     fun runInsightSource(code: String): Map<String, Any?>
     fun reindexInsight(): Map<String, Any?>
 }
+
+/**
+ * 고객 조회 (02 6.3.1): each owner server's read-only admin API. Answers pass through as plain maps (shown, not interpreted);
+ * failures are [TargetFailure] like [AdminTargets]. The operator travels as the signed user, the member as a parameter.
+ */
+interface CustomerLookups {
+    /** auth, POST: the email fragment stays out of every address (logs, traces). */
+    fun searchMembers(conditions: Map<String, Any?>): Map<String, Any?>
+    fun member(userId: String): Map<String, Any?>
+    fun memberEmail(userId: String): Map<String, Any?>
+    fun accounts(userId: String): Map<String, Any?>
+    fun ledger(userId: String, accountId: String, query: Map<String, String?>): Map<String, Any?>
+    fun orders(query: Map<String, String?>): Map<String, Any?>
+    fun order(orderId: String, userId: String?): Map<String, Any?>
+}
+
+/** The operator's roles for [com.pass.admin.domain.ReadPolicy]. Today every operator is `ADMIN` (one role, 09 16장). */
+fun interface OperatorRoles {
+    fun of(operatorId: String): Set<String>
+}

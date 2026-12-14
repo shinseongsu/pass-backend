@@ -81,20 +81,44 @@ class TierRulesTests {
         assertEquals(emptyList(), wrong)
     }
 
-    /** 12단계 (02 6.3): every operator path behind admin-server admits admin-server alone, and admin-server itself only the gateway. */
+    /**
+     * 12단계 (02 6.3): every operator path behind admin-server admits admin-server alone, and admin-server itself only the
+     * admin entrance (사용자 결정 2026-12-14: three entrances, 02 6.1.0).
+     */
     @Test
-    fun `operator admin paths admit only admin-server, and admin-server only the gateway`() {
+    fun `operator admin paths admit only admin-server, and admin-server only the admin entrance`() {
         val expected = listOf(
             "risk-server" to "/internal/v1/admin/risk/limits", "trade-server" to "/internal/v1/admin/orders/unknown",
             "trade-server" to "/internal/v1/admin/orders/x/recheck", "broker-virtual-server" to "/internal/v1/broker/admin/holds",
             "broker-virtual-server" to "/internal/v1/broker/admin/accounts/x/release-hold", "market-server" to "/internal/v1/admin/market/status",
             "instrument-server" to "/internal/v1/admin/premarket/DOMESTIC", "auth-server" to "/internal/v1/auth/operators/otp-check",
             "strategy-server" to "/internal/v1/admin/strategies/x/disable",
+            // 고객 조회 (02 6.3.1, 2026-12-14): member, account, order and ledger reads.
+            "auth-server" to "/internal/v1/admin/members/search", "auth-server" to "/internal/v1/admin/members/x/email",
+            "account-server" to "/internal/v1/admin/accounts", "trade-server" to "/internal/v1/admin/orders",
+            "trade-server" to "/internal/v1/admin/orders/x", "broker-virtual-server" to "/internal/v1/broker/admin/accounts/x/ledger",
         )
         val wrong = expected.map { (server, path) -> "$server $path" to admitted(apps.single { it.name == server }, path) }
             .filter { (_, callers) -> callers != listOf(ServerName.ADMIN.id) }
         assertEquals(emptyList(), wrong)
-        assertEquals(listOf(ServerName.GATEWAY.id), admitted(apps.single { it.name == ServerName.ADMIN.id }, "/admin/v1/kill-switch/off"))
+        assertEquals(listOf(ServerName.GATEWAY_ADMIN.id), admitted(apps.single { it.name == ServerName.ADMIN.id }, "/admin/v1/kill-switch/off"))
+        assertEquals(listOf(ServerName.GATEWAY_ADMIN.id), admitted(apps.single { it.name == ServerName.AUTH.id }, "/admin/v1/auth/login"))
+    }
+
+    /** 사용자 결정 2026-12-14 (02 6.1.0): streams only through the stream entrance, the rest of /api only through the customer one. */
+    @Test
+    fun `stream paths admit only the stream entrance and other customer paths only the customer entrance`() {
+        val expected = listOf(
+            Triple(ServerName.MARKET.id, "/api/v1/market/stream", ServerName.GATEWAY_STREAM.id),
+            Triple(ServerName.MARKET.id, "/api/v1/market/streams/s-1/symbols", ServerName.GATEWAY_STREAM.id),
+            Triple(ServerName.ACCOUNT.id, "/api/v1/accounts/stream", ServerName.GATEWAY_STREAM.id),
+            Triple(ServerName.MARKET.id, "/api/v1/market/quotes", ServerName.GATEWAY.id),
+            Triple(ServerName.ACCOUNT.id, "/api/v1/accounts", ServerName.GATEWAY.id),
+            Triple(ServerName.AUTH.id, "/api/v1/auth/login", ServerName.GATEWAY.id),
+        )
+        val wrong = expected.map { (server, path, only) -> "$server $path" to (admitted(apps.single { it.name == server }, path) to only) }
+            .filter { (_, pair) -> pair.first != listOf(pair.second) }
+        assertEquals(emptyList(), wrong)
     }
 
     /** 결정 A4: notification reads one instrument's name only — never order rules, ticks, calendar or hand entry (보안 9회차). */
@@ -133,8 +157,9 @@ class TierRulesTests {
         assertTrue(orderRules.isNotEmpty())
         assertEquals(emptyList(), orderRules.filter { it.caller != ServerName.TRADE.id })
         // The gateway's own internal calls are its login checks (auth JWKS); orders reach trade only through /api.
+        val entrances = setOf(ServerName.GATEWAY.id, ServerName.GATEWAY_STREAM.id, ServerName.GATEWAY_ADMIN.id)
         assertEquals(emptyList(), calls.filter {
-            it.caller == ServerName.GATEWAY.id && it.path.startsWith("/internal/") && tier(it.target) != SystemTier.CHANNEL
+            it.caller in entrances && it.path.startsWith("/internal/") && tier(it.target) != SystemTier.CHANNEL
         })
     }
 

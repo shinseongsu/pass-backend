@@ -3,6 +3,8 @@ package com.pass.admin.infrastructure
 import com.pass.admin.application.AuditChainService
 import com.pass.admin.application.AdminLog
 import com.pass.admin.application.AdminProperties
+import com.pass.admin.application.port.OperatorRoles
+import com.pass.admin.domain.ReadPolicy
 import java.time.Clock
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -19,6 +21,13 @@ import org.springframework.stereotype.Component
 class AdminConfiguration {
     @Bean
     fun clock(): Clock = Clock.systemUTC()
+
+    /**
+     * Every operator is `ADMIN` today (one role, 09 16장), so every read is allowed. When roles split, the gateway signs the
+     * operator's roles (or admin asks auth) and only this bean changes (02 6.3.1).
+     */
+    @Bean
+    fun operatorRoles(): OperatorRoles = OperatorRoles { setOf(ReadPolicy.ADMIN) }
 }
 
 /**

@@ -10,5 +10,7 @@ class AdminRefusal(val status: Int, val code: String, override val message: Stri
         fun invalid(code: String) = AdminRefusal(400, code, "요청 값을 확인해 주세요.")
         fun auditUnavailable() = AdminRefusal(503, "AUDIT_UNAVAILABLE", "감사 기록을 남길 수 없어 작업하지 않았어요.")
         fun authUnavailable() = AdminRefusal(503, "AUTH_UNAVAILABLE", "OTP를 확인할 수 없어 작업하지 않았어요.")
+        fun readNotAllowed() = AdminRefusal(403, "READ_NOT_ALLOWED", "이 운영자 역할로는 볼 수 없는 정보예요.")
+        fun readAuditUnavailable() = AdminRefusal(503, "AUDIT_UNAVAILABLE", "조회 기록을 남길 수 없어 보여 드리지 않았어요.")
     }
 }

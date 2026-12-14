@@ -23,6 +23,9 @@ enum class SystemTier {
 
 enum class ServerName(val id: String, val tier: SystemTier) {
     GATEWAY("gateway", SystemTier.CHANNEL),
+    // The same gateway program started as the stream and the admin entrance (사용자 결정 2026-12-14, 02 6.1.0).
+    GATEWAY_STREAM("gateway-stream", SystemTier.CHANNEL),
+    GATEWAY_ADMIN("gateway-admin", SystemTier.CHANNEL),
     AUTH("auth-server", SystemTier.CHANNEL),
     STRATEGY("strategy-server", SystemTier.CHANNEL),
     BROKER_VIRTUAL("broker-virtual-server", SystemTier.CORE_LEDGER),

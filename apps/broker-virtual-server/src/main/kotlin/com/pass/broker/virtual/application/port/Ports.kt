@@ -121,3 +121,14 @@ interface CorporateActionStore {
 
 /** One account that held a symbol: its ledger quantity at the cutoff, and the exchange of its position row (if any). */
 data class Holder(val accountId: String, val quantity: java.math.BigDecimal, val exchange: String?)
+
+/** Operators' ledger search (02 6.3.1). The cursor is the last line of the page before: (occurredAt, entryId), newest first. */
+data class LedgerSearch(
+    val accountId: String, val types: Set<com.pass.broker.virtual.domain.EntryType>, val from: java.time.Instant?, val to: java.time.Instant?,
+    val before: Pair<java.time.Instant, String>?, val limit: Int,
+)
+
+/** Read-only ledger lines for operators. */
+interface LedgerReads {
+    fun lines(search: LedgerSearch): List<LedgerEntry>
+}

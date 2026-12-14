@@ -103,3 +103,8 @@ interface SummaryCache {
     fun put(userId: String, ledger: LedgerCopy, snapshot: AccountSnapshot)
     fun any(userId: String, accountId: String): AccountSnapshot?
 }
+
+/** Operators' view of the copy (02 6.3.1): every account row of one user, also the old rounds a reset replaced. */
+fun interface AdminCopyReads {
+    fun accountIds(userId: String): List<String>
+}

@@ -5,11 +5,14 @@ import com.pass.gateway.application.ExchangeAttributes
 import com.pass.gateway.application.GatewaySettings
 import com.pass.gateway.application.Principal
 import com.pass.support.logging.field
+import io.micrometer.core.instrument.MeterRegistry
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeoutException
 import org.reactivestreams.Publisher
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 import org.springframework.core.io.buffer.DataBuffer
+import org.springframework.http.HttpStatus
 import org.springframework.http.server.reactive.ServerHttpResponseDecorator
 import org.springframework.stereotype.Component
 import org.springframework.web.server.ServerWebExchange
@@ -25,14 +28,22 @@ import reactor.core.publisher.Mono
  * is closed too. Closing here also cancels the upstream connection, so the SSE server drops the stream.
  */
 @Component
-class SseGuardFilter(private val access: AccessCheck, private val settings: GatewaySettings) : WebFilter, Ordered {
+class SseGuardFilter(private val access: AccessCheck, private val settings: GatewaySettings, meters: MeterRegistry) : WebFilter, Ordered {
     private val log = LoggerFactory.getLogger("gateway.sse")
+    /** Streams relayed right now; capped by [GatewaySettings.Sse.maxOpenStreams] on the stream entrance. */
+    private val open = AtomicInteger().also { meters.gauge("pass_gateway_sse_open", it) }
 
     override fun getOrder() = Ordered.HIGHEST_PRECEDENCE + 140
 
     override fun filter(exchange: ServerWebExchange, chain: WebFilterChain): Mono<Void> {
         val principal = ExchangeAttributes.principal(exchange)
         if (principal == null || ExchangeAttributes.path(exchange) !in settings.sse.paths) return chain.filter(exchange)
+        val limit = settings.sse.maxOpenStreams
+        if (open.incrementAndGet() > limit && limit > 0) {
+            open.decrementAndGet()
+            closed("streams-full")
+            return GatewayErrors.write(exchange, HttpStatus.SERVICE_UNAVAILABLE, "STREAMS_FULL", "실시간 연결이 많습니다. 잠시 후 다시 연결해 주세요.", 5)
+        }
         val response = exchange.response
         val guarded = object : ServerHttpResponseDecorator(response) {
             override fun writeWith(body: Publisher<out DataBuffer>): Mono<Void> =
@@ -43,7 +54,7 @@ class SseGuardFilter(private val access: AccessCheck, private val settings: Gate
 
             private fun expired(): DataBuffer = response.bufferFactory().wrap(AUTH_EXPIRED)
         }
-        return chain.filter(exchange.mutate().response(guarded).build())
+        return chain.filter(exchange.mutate().response(guarded).build()).doFinally { open.decrementAndGet() }
     }
 
     private fun <T : Any> guard(upstream: Flux<T>, principal: Principal, expired: () -> T): Flux<T> {

@@ -68,7 +68,9 @@ class OperatorFlowIntegrationTest {
         // The OTP secret is stored encrypted, never as the base32 text the app shows.
         val stored = jdbc.queryForObject("SELECT totp_secret_enc FROM operator_account WHERE login_id = 'ops-it'", ByteArray::class.java)!!
         assertThat(stored.size).isEqualTo(12 + 20 + 16)
-        val browser = SignedClient(port, secret)
+        // Operator calls come through the admin entrance (사용자 결정 2026-12-14); the customer entrance is refused.
+        assertThat(SignedClient(port, secret).post("/admin/v1/auth/login", "{}").statusCode()).isEqualTo(403)
+        val browser = SignedClient(port, secret, caller = "gateway-admin")
 
         val wrong = browser.post("/admin/v1/auth/login", """{"loginId":"ops-it","password":"operator password 1","otp":"000000"}""")
         assertThat(wrong.statusCode()).isEqualTo(401)
@@ -112,7 +114,7 @@ class OperatorFlowIntegrationTest {
     @Test
     fun `five failures lock the operator in MySQL until the local command`() {
         admin.create("ops-lock", "운영자", "operator password 1")
-        val browser = SignedClient(port, secret)
+        val browser = SignedClient(port, secret, caller = "gateway-admin")
         val codes = (1..5).map { browser.post("/admin/v1/auth/login", """{"loginId":"ops-lock","password":"wrong password!!","otp":"000000"}""").statusCode() }
         assertThat(codes).containsExactly(401, 401, 401, 401, 423)
         assertThat(jdbc.queryForObject("SELECT status FROM operator_account WHERE login_id = 'ops-lock'", String::class.java)).isEqualTo("LOCKED")

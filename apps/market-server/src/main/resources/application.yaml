@@ -74,6 +74,12 @@ pass:
   internal-api:
     protected-path-prefixes: [/internal/, /api/]
     allowed-callers:
+      # The stream and its symbol list come only through the stream entrance (사용자 결정 2026-12-14, 02 6.1.0). Before
+      # `/api/**` (first match wins).
+      - pattern: /api/v1/market/stream
+        callers: [gateway-stream]
+      - pattern: /api/v1/market/streams/**
+        callers: [gateway-stream]
       - pattern: /api/**
         callers: [gateway]
       # 구독 임대 (04 6.3, 11단계): strategy-server keeps its strategies' symbols alive.
