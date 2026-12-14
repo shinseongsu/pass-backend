@@ -11,6 +11,10 @@ Spring Boot와 Kotlin으로 만든 개인용 모의투자 서비스의 API 서�
 
 ![pass 아키텍처](docs/images/architecture.png)
 
+### 관리자
+
+![pass 관리자 아키텍처](docs/images/admin-architecture.png)
+
 ## 서버
 
 Gradle 멀티 모듈입니다. 서버(`apps/`)마다 따로 실행하고, 공통 코드는 `libs/`, 바깥 API 연결은 `clients/`에 둡니다. 설계는 `docs/서버구성_아키텍처.md`와 `docs/architecture/`를 따릅니다.
