@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2100" height="1560" viewBox="0 0 2100 1560" font-family="'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif">
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1F2937"/></marker></defs>
+<rect width="2100" height="1560" fill="#FFFFFF"/>
+<text x="40" y="64" font-size="32" font-weight="800" fill="#111827" text-anchor="start">pass 백엔드 구조</text>
+<text x="40" y="96" font-size="16" font-weight="400" fill="#6B7280" text-anchor="start">서버 목록보다 “어디서 무엇을 책임지게 나눴는지”를 그렸습니다. 번호는 왼쪽 이유와 짝입니다.</text>
+<rect x="40" y="120" width="520" height="1400" rx="22" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.6"/>
+<text x="64" y="162" font-size="21" font-weight="800" fill="#111827" text-anchor="start">이렇게 나눈 이유</text>
+<circle cx="78" cy="208" r="14" fill="#3182F6"/>
+<text x="78" y="213" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="104" y="214" font-size="18" font-weight="800" fill="#111827" text-anchor="start">입구는 gateway 하나</text>
+<text x="104" y="242" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">화면은 gateway만 부른다. 로그인 확인·요청 제한·</text>
+<text x="104" y="264" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">traceId·요청 서명을 한 곳에서 한다.</text>
+<text x="104" y="286" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">뒤 서버는 서명과 “누가 불러도 되는지” 허용표가</text>
+<text x="104" y="308" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">맞아야 요청을 받는다.</text>
+<circle cx="78" cy="350" r="14" fill="#3182F6"/>
+<text x="78" y="355" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="104" y="356" font-size="18" font-weight="800" fill="#111827" text-anchor="start">돈은 한 곳에서만 바뀐다</text>
+<text x="104" y="384" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">현금·수량은 broker-virtual 원장에만 쓴다.</text>
+<text x="104" y="406" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">다른 서버는 “잡아 줘·풀어 줘”를 요청만 한다.</text>
+<text x="104" y="428" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">같은 요청이 두 번 와도 한 번만 반영(멱등 키).</text>
+<circle cx="78" cy="470" r="14" fill="#3182F6"/>
+<text x="78" y="475" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="104" y="476" font-size="18" font-weight="800" fill="#111827" text-anchor="start">주문은 바로, 나머지는 이벤트로</text>
+<text x="104" y="504" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">주문 → 한도 검사 → 원장 잡기는 바로 호출해</text>
+<text x="104" y="526" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">즉시 접수·거절을 돌려준다.</text>
+<text x="104" y="548" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">체결·잔고·알림 전파는 아웃박스 → Kafka.</text>
+<text x="104" y="570" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">DB 저장과 이벤트가 같은 트랜잭션이라 안 사라진다.</text>
+<circle cx="78" cy="612" r="14" fill="#3182F6"/>
+<text x="78" y="617" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="104" y="618" font-size="18" font-weight="800" fill="#111827" text-anchor="start">바깥 연결은 broker-* 안에 가둔다</text>
+<text x="104" y="646" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">증권사·거래소 키, 응답 형식, 호출 한도는</text>
+<text x="104" y="668" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">이 서버들만 안다. 안쪽 서버는 pass 형식만 본다.</text>
+<text x="104" y="690" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">업체가 바뀌거나 막혀도 그 서버만 고친다.</text>
+<circle cx="78" cy="732" r="14" fill="#3182F6"/>
+<text x="78" y="737" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="104" y="738" font-size="18" font-weight="800" fill="#111827" text-anchor="start">쓰기와 읽기를 나눈다</text>
+<text x="104" y="766" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">계좌 조회는 원장을 직접 읽지 않고,</text>
+<text x="104" y="788" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">이벤트로 만든 사본(Vitess)에서 읽는다.</text>
+<text x="104" y="810" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">원장과 사본은 주기적으로 대조한다.</text>
+<circle cx="78" cy="852" r="14" fill="#3182F6"/>
+<text x="78" y="857" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">6</text>
+<text x="104" y="858" font-size="18" font-weight="800" fill="#111827" text-anchor="start">분석·감시는 업무 DB 밖에서</text>
+<text x="104" y="886" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">변경 기록(CDC)을 Iceberg로 복사해 하루 단위로,</text>
+<text x="104" y="908" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">Kafka 이벤트를 Flink로 실시간으로 계산한다.</text>
+<text x="104" y="930" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">운영 DB에 무거운 쿼리를 보내지 않는다.</text>
+<circle cx="78" cy="972" r="14" fill="#3182F6"/>
+<text x="78" y="977" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">7</text>
+<text x="104" y="978" font-size="18" font-weight="800" fill="#111827" text-anchor="start">서버마다 자기 DB, 같은 4계층</text>
+<text x="104" y="1006" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">다른 서버의 표를 직접 읽지 않고 API·이벤트로만.</text>
+<text x="104" y="1028" font-size="14.5" font-weight="400" fill="#374151" text-anchor="start">모든 서버가 아래 4계층이고 빌드 때 검사한다.</text>
+<rect x="64" y="1072" width="472" height="48" rx="10" fill="#EEF2FF" stroke="#D1D5DB" stroke-width="1.2"/>
+<text x="84" y="1103" font-size="15" font-weight="700" fill="#111827" text-anchor="start">presentation</text>
+<text x="250" y="1103" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">HTTP 요청 · 응답</text>
+<rect x="64" y="1130" width="472" height="48" rx="10" fill="#ECFDF5" stroke="#D1D5DB" stroke-width="1.2"/>
+<text x="84" y="1161" font-size="15" font-weight="700" fill="#111827" text-anchor="start">application</text>
+<text x="250" y="1161" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">업무 순서 · 포트</text>
+<rect x="64" y="1188" width="472" height="48" rx="10" fill="#FFF7ED" stroke="#D1D5DB" stroke-width="1.2"/>
+<text x="84" y="1219" font-size="15" font-weight="700" fill="#111827" text-anchor="start">infrastructure</text>
+<text x="250" y="1219" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">DB · 다른 서버 · 증권사</text>
+<rect x="64" y="1246" width="472" height="48" rx="10" fill="#F5F3FF" stroke="#D1D5DB" stroke-width="1.2"/>
+<text x="84" y="1277" font-size="15" font-weight="700" fill="#111827" text-anchor="start">domain</text>
+<text x="250" y="1277" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">업무 값과 계산 (Spring 없음)</text>
+<rect x="600" y="120" width="300" height="100" rx="16" fill="#FFFFFF" stroke="#1F2937" stroke-width="2.5"/>
+<text x="620" y="160" font-size="19" font-weight="800" fill="#111827" text-anchor="start">화면</text>
+<text x="620" y="190" font-size="14" font-weight="400" fill="#6B7280" text-anchor="start">web · admin · mobile</text>
+<polyline points="900,170 990,170" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="990" y="120" width="300" height="100" rx="16" fill="#EFF6FF" stroke="#3182F6" stroke-width="2.6"/>
+<circle cx="1290" cy="120" r="14" fill="#3182F6"/>
+<text x="1290" y="125" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="1010" y="160" font-size="19" font-weight="800" fill="#111827" text-anchor="start">gateway</text>
+<text x="1010" y="190" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">로그인 확인 · 제한 · traceId · 서명</text>
+<text x="1320" y="165" font-size="14" font-weight="400" fill="#6B7280" text-anchor="start">뒤 서버는 서명 + 허용표가 맞을 때만 받음</text>
+<text x="1320" y="189" font-size="14" font-weight="400" fill="#6B7280" text-anchor="start">(직접 부르면 401)</text>
+<polyline points="1140,220 1140,262" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="600" y="270" width="760" height="540" rx="16" fill="#F3F4F6" fill-opacity="0.75"/>
+<text x="618" y="300" font-size="16" font-weight="800" fill="#374151" text-anchor="start">돈이 움직이는 곳</text>
+<text x="618" y="322" font-size="13" font-weight="400" fill="#6B7280" text-anchor="start">계정계 · 주문과 원장</text>
+<circle cx="1220" cy="352" r="14" fill="#3182F6"/>
+<text x="1220" y="357" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="1205" y="357" font-size="14" font-weight="700" fill="#3182F6" text-anchor="end">주문은 바로 호출(동기)</text>
+<rect x="620" y="380" width="170" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="634" y="410" font-size="16" font-weight="700" fill="#111827" text-anchor="start">strategy</text>
+<text x="634" y="435" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">자동 주문 · 백테스트</text>
+<rect x="805" y="380" width="170" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="819" y="410" font-size="16" font-weight="700" fill="#111827" text-anchor="start">trade</text>
+<text x="819" y="435" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">주문 접수 · 상태</text>
+<rect x="990" y="380" width="170" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1004" y="410" font-size="16" font-weight="700" fill="#111827" text-anchor="start">risk</text>
+<text x="1004" y="435" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">한도 검사 · 거절</text>
+<rect x="1175" y="380" width="170" height="74" rx="12" fill="#EFF6FF" stroke="#3182F6" stroke-width="2.6"/>
+<text x="1189" y="410" font-size="16" font-weight="700" fill="#111827" text-anchor="start">broker-virtual</text>
+<text x="1189" y="435" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">원장 · 가상 체결</text>
+<circle cx="1345" cy="380" r="14" fill="#3182F6"/>
+<text x="1345" y="385" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
+<polyline points="790,417 805,417" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<polyline points="975,417 990,417" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<polyline points="1160,417 1175,417" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<text x="620" y="500" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">전략이 낸 주문도 사람 주문과 같은 줄로 들어간다</text>
+<text x="620" y="522" font-size="13.5" font-weight="400" fill="#6B7280" text-anchor="start">(전략 한도 = 계좌 한도의 절반, 내 가상계좌로만)</text>
+<polyline points="1400,487 1370,487 1370,430 1349,430" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="1175" y="600" width="170" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1189" y="630" font-size="16" font-weight="700" fill="#111827" text-anchor="start">account</text>
+<text x="1189" y="655" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">조회용 사본 (Vitess)</text>
+<circle cx="1345" cy="600" r="14" fill="#3182F6"/>
+<text x="1345" y="605" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">5</text>
+<polyline points="1260,454 1260,596" fill="none" stroke="#6B7280" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#head)"/>
+<text x="1290" y="530" font-size="14" fill="#111827" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="6">대조</text>
+<text x="620" y="640" font-size="15" font-weight="700" fill="#111827" text-anchor="start">돈·수량이 바뀌는 곳은 원장 하나</text>
+<text x="620" y="664" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">나머지는 요청하거나, 이벤트로 결과를 받는다</text>
+<rect x="1380" y="270" width="300" height="540" rx="16" fill="#F3F4F6" fill-opacity="0.75"/>
+<text x="1398" y="300" font-size="16" font-weight="800" fill="#374151" text-anchor="start">기준 정보 · 시세</text>
+<text x="1398" y="322" font-size="13" font-weight="400" fill="#6B7280" text-anchor="start">여러 서버가 같이 씀</text>
+<rect x="1400" y="350" width="260" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1414" y="380" font-size="16" font-weight="700" fill="#111827" text-anchor="start">instrument</text>
+<text x="1414" y="405" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">종목 · 거래일 · 환율</text>
+<rect x="1400" y="450" width="260" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1414" y="480" font-size="16" font-weight="700" fill="#111827" text-anchor="start">market</text>
+<text x="1414" y="505" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">시세 모으기 · 체결 기준 시세</text>
+<polyline points="1660,487 1720,487" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="1700" y="270" width="360" height="540" rx="16" fill="#F3F4F6" fill-opacity="0.75"/>
+<text x="1718" y="300" font-size="16" font-weight="800" fill="#374151" text-anchor="start">바깥과 닿는 곳</text>
+<text x="1718" y="322" font-size="13" font-weight="400" fill="#6B7280" text-anchor="start">대외계 · 키와 형식은 여기만</text>
+<circle cx="2040" cy="270" r="14" fill="#3182F6"/>
+<text x="2040" y="275" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">4</text>
+<rect x="1716" y="350" width="160" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1730" y="380" font-size="16" font-weight="700" fill="#111827" text-anchor="start">broker-kis</text>
+<text x="1730" y="405" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">한국투자증권</text>
+<rect x="1886" y="350" width="160" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1900" y="380" font-size="16" font-weight="700" fill="#111827" text-anchor="start">broker-toss</text>
+<text x="1900" y="405" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">토스증권 조회</text>
+<rect x="1716" y="440" width="160" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1730" y="470" font-size="16" font-weight="700" fill="#111827" text-anchor="start">broker-upbit</text>
+<text x="1730" y="495" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">업비트 공개 시세</text>
+<rect x="1886" y="440" width="160" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1900" y="470" font-size="16" font-weight="700" fill="#111827" text-anchor="start">broker-bithumb</text>
+<text x="1900" y="495" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">빗썸 공개 시세</text>
+<rect x="1716" y="560" width="160" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1730" y="590" font-size="16" font-weight="700" fill="#111827" text-anchor="start">corporate-action</text>
+<text x="1730" y="615" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">DART·EDGAR 배당</text>
+<rect x="1886" y="560" width="160" height="74" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1900" y="590" font-size="16" font-weight="700" fill="#111827" text-anchor="start">insight</text>
+<text x="1900" y="615" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">공시 검색 · 관계</text>
+<text x="1720" y="680" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">바깥 형식 → pass 형식으로 바꿔 넘김</text>
+<text x="1720" y="704" font-size="13.5" font-weight="400" fill="#6B7280" text-anchor="start">실제 증권사 주문은 하지 않음</text>
+<rect x="600" y="840" width="1460" height="92" rx="16" fill="#111827" stroke="#1F2937" stroke-width="2.2"/>
+<text x="624" y="878" font-size="18" font-weight="800" fill="#FFFFFF" text-anchor="start">아웃박스 → Debezium → Kafka</text>
+<text x="624" y="906" font-size="13.5" font-weight="400" fill="#D1D5DB" text-anchor="start">DB 저장과 같은 트랜잭션으로 이벤트를 남기고, 받는 쪽은 처리한 이벤트를 기록해 두 번 처리하지 않음</text>
+<circle cx="2040" cy="840" r="14" fill="#3182F6"/>
+<text x="2040" y="845" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
+<polyline points="1215,454 1215,560 1150,560 1150,836" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<text x="1110" y="760" font-size="15" fill="#111827" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="6">체결</text>
+<polyline points="1300,836 1300,678" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<text x="1330" y="760" font-size="15" fill="#111827" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="6">잔고</text>
+<rect x="600" y="960" width="1460" height="110" rx="16" fill="#F3F4F6" fill-opacity="0.75"/>
+<text x="618" y="990" font-size="16" font-weight="800" fill="#374151" text-anchor="start">사용자 · 운영</text>
+<rect x="760" y="980" width="220" height="70" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="774" y="1010" font-size="16" font-weight="700" fill="#111827" text-anchor="start">auth</text>
+<text x="774" y="1035" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">가입 · 로그인 · 세션</text>
+<rect x="1000" y="980" width="220" height="70" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1014" y="1010" font-size="16" font-weight="700" fill="#111827" text-anchor="start">admin</text>
+<text x="1014" y="1035" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">운영 조작 · 감사 기록</text>
+<rect x="1240" y="980" width="220" height="70" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1254" y="1010" font-size="16" font-weight="700" fill="#111827" text-anchor="start">notification</text>
+<text x="1254" y="1035" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">알림 저장 · 발송</text>
+<polyline points="1350,932 1350,976" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<text x="1540" y="1012" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">운영자 조작은 고칠 수 없는 감사 기록</text>
+<text x="1540" y="1036" font-size="13.5" font-weight="400" fill="#6B7280" text-anchor="start">(해시 사슬)으로 남기고 OTP로 다시 확인</text>
+<rect x="600" y="1100" width="720" height="420" rx="16" fill="#F3F4F6" fill-opacity="0.75"/>
+<text x="618" y="1130" font-size="16" font-weight="800" fill="#374151" text-anchor="start">하루 단위 분석</text>
+<circle cx="1300" cy="1100" r="14" fill="#3182F6"/>
+<text x="1300" y="1105" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">6</text>
+<rect x="620" y="1190" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="695" y="1217" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">CDC</text>
+<text x="695" y="1239" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">MySQL 변경 기록</text>
+<rect x="792" y="1190" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="867" y="1217" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">bronze</text>
+<text x="867" y="1239" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">그대로 쌓기</text>
+<polyline points="770,1222 792,1222" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="964" y="1190" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1039" y="1217" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">silver</text>
+<text x="1039" y="1239" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">최신 값만</text>
+<polyline points="942,1222 964,1222" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="1136" y="1190" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1211" y="1217" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">gold</text>
+<text x="1211" y="1239" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">일별 집계</text>
+<polyline points="1114,1222 1136,1222" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<text x="620" y="1300" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">Iceberg (SeaweedFS) · dbt로 정리 · Airflow가 매일 실행</text>
+<polyline points="1211,1254 1211,1340" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="1113" y="1344" width="196" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1211" y="1371" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">Superset · Trino</text>
+<text x="1211" y="1393" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">gold만 읽는 계정</text>
+<text x="620" y="1440" font-size="13.5" font-weight="400" fill="#374151" text-anchor="start">개인정보가 있는 표(auth)는 처음부터 복사하지 않는다</text>
+<text x="620" y="1464" font-size="13.5" font-weight="400" fill="#6B7280" text-anchor="start">집계 결과는 MySQL에서 직접 계산한 값과 한 줄씩 대조한다</text>
+<rect x="1340" y="1100" width="720" height="420" rx="16" fill="#F3F4F6" fill-opacity="0.75"/>
+<text x="1358" y="1130" font-size="16" font-weight="800" fill="#374151" text-anchor="start">실시간 감시</text>
+<circle cx="2040" cy="1100" r="14" fill="#3182F6"/>
+<text x="2040" y="1105" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">6</text>
+<rect x="1360" y="1190" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1435" y="1217" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">Kafka</text>
+<text x="1435" y="1239" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">이벤트</text>
+<rect x="1540" y="1190" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1615" y="1217" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">Flink</text>
+<text x="1615" y="1239" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">1분 통계·이상 감지</text>
+<polyline points="1510,1222 1540,1222" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="1720" y="1190" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1795" y="1217" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">ClickHouse</text>
+<text x="1795" y="1239" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">실시간 표</text>
+<polyline points="1690,1222 1720,1222" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<polyline points="1795,1254 1795,1300" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="1700" y="1304" width="190" height="60" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1795" y="1331" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">data.alert → 알림</text>
+<text x="1795" y="1353" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">Grafana 화면</text>
+<rect x="1360" y="1400" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1435" y="1427" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">서버 로그</text>
+<text x="1435" y="1449" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">개인정보 가림</text>
+<rect x="1540" y="1400" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1615" y="1427" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">OTel Collector</text>
+<text x="1615" y="1449" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">한 번 더 가림</text>
+<polyline points="1510,1432 1540,1432" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<rect x="1720" y="1400" width="150" height="64" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="1795" y="1427" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">ClickStack</text>
+<text x="1795" y="1449" font-size="12.5" font-weight="400" fill="#6B7280" text-anchor="middle">traceId로 검색</text>
+<polyline points="1690,1432 1720,1432" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<polyline points="760,932 760,1186" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+<polyline points="1495,932 1495,1186" fill="none" stroke="#1F2937" stroke-width="2.4" marker-end="url(#head)"/>
+</svg>
